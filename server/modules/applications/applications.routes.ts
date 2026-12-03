@@ -4,6 +4,8 @@ import { z } from "zod"
 import { currentUser } from "../../middleware/auth.ts"
 import { codeList, parse, text } from "../../shared/validation.ts"
 import { audit } from "../audit/audit.service.ts"
+import { didiPhoto } from "../surveys/surveys.schemas.ts"
+import { verifyApplicationPhoto } from "./applications.ai.ts"
 import {
   addComment,
   bulkSanction,
@@ -50,4 +52,16 @@ applicationsRouter.post("/:code/comments", async (req, res) => {
   const { body } = parse(z.object({ body: text("टिप्पणी", 1000) }), req.body)
   await addComment(req.params.code, currentUser(res).id, body)
   res.status(201).json({ ok: true })
+})
+
+applicationsRouter.post("/:code/verify-photo", async (req, res) => {
+  const input = parse(
+    z.object({
+      photo: didiPhoto,
+      asset: z.string().trim().max(200).optional(),
+      kind: z.enum(["delivery", "document"]).optional(),
+    }),
+    req.body,
+  )
+  res.json(await verifyApplicationPhoto(req.params.code, input))
 })

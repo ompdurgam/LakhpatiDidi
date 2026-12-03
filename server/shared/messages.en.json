@@ -254,5 +254,19 @@
   "स्वीकृति": "sanction",
   "फोटो का आकार बहुत बड़ा है": "Photo size is too large",
   "अमान्य फोटो प्रारूप": "Invalid photo format",
-  "6-अंकीय OTP दर्ज करें": "Enter the 6-digit OTP"
+  "6-अंकीय OTP दर्ज करें": "Enter the 6-digit OTP",
+  "मान्य Local LLM URL दर्ज करें": "Enter a valid Local LLM URL",
+  "AI प्रदाता सेटिंग सहेजी गई": "AI provider settings saved",
+  "{{provider}} ({{model}}) से कनेक्शन सफल रहा": "Connected successfully to {{provider}} ({{model}})",
+  "AI प्रदाता से कनेक्शन नहीं हो सका: {{reason}}": "Could not connect to AI provider: {{reason}}",
+  "योजना कोड में केवल A–Z, 0–9 और _ (2–30 अक्षर) हों": "Scheme code must use only A–Z, 0–9 and _ (2–30 chars)",
+  "मान्य परियोजना लागत दर्ज करें": "Enter a valid project cost",
+  "अनुदान % 0 से 100 के बीच रखें": "Subsidy % must be between 0 and 100",
+  "SLA दिन 1 से 365 के बीच रखें": "SLA days must be between 1 and 365",
+  "यह योजना कोड पहले से मौजूद है": "This scheme code already exists",
+  "नई योजना जोड़ी गई": "New scheme added",
+  "योजना नहीं मिली": "Scheme not found",
+  "योजना मास्टर सुरक्षित हुआ": "Scheme master saved",
+  "इस योजना से जुड़े रिकॉर्ड मौजूद हैं — इसे निष्क्रिय करें": "This scheme has linked records — deactivate it instead",
+  "योजना हटाई गई": "Scheme removed"
 }

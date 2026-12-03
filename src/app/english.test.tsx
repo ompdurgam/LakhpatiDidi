@@ -49,6 +49,7 @@ const screens: [Role, string][] = [
   ["admin", "/admin/users"],
   ["admin", "/admin/geography"],
   ["admin", "/admin/survey"],
+  ["admin", "/admin/ai"],
   ["admin", "/admin/village"],
   ["admin", "/admin/audit"],
 ]

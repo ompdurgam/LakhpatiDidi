@@ -5,6 +5,7 @@ import { currentUser } from "../../middleware/auth.ts"
 import { msg } from "../../shared/i18n.ts"
 import { parse, text } from "../../shared/validation.ts"
 import { audit } from "../audit/audit.service.ts"
+import { generateDprNarrative } from "./dpr.ai.ts"
 import { dprBoard } from "./dpr.board.ts"
 import { getDpr, saveDpr, sendDpr } from "./dpr.service.ts"
 
@@ -53,6 +54,12 @@ dprRouter.put("/:code/:scheme", async (req, res) => {
   const p = parse(params, req.params)
   const input = parse(saveBody, req.body)
   res.json(await saveDpr(p.code, p.scheme, input, currentUser(res).id))
+})
+
+dprRouter.post("/:code/:scheme/ai-narrative", async (req, res) => {
+  const p = parse(params, req.params)
+  const items = Array.isArray(req.body?.items) ? req.body.items : undefined
+  res.json(await generateDprNarrative(p.code, p.scheme, items))
 })
 
 dprRouter.post("/:code/:scheme/send", async (req, res) => {

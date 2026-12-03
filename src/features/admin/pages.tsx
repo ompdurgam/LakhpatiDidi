@@ -10,6 +10,7 @@ export const ADMIN_MODULES = [
   "users",
   "geography",
   "survey",
+  "ai",
   "village",
   "audit",
 ]

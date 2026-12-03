@@ -1,9 +1,11 @@
-import { useState } from "react"
+import { type ChangeEvent, useRef, useState } from "react"
 
+import { api } from "@/api/client"
 import type { ApplicationDetail } from "@/api/types"
 import { Icon } from "@/components/ui/Icon"
 import { todayIso } from "@/features/applications/applicationStatus"
 import { useTr } from "@/i18n/tr"
+import { compressImageFile } from "@/lib/photoCapture"
 
 export function ApplicationActionForm({
   action,
@@ -37,6 +39,54 @@ export function ApplicationActionForm({
   const [asset, setAsset] = useState("")
   const [geo, setGeo] = useState<{ lat: number; lng: number } | null>(null)
   const [geoState, setGeoState] = useState("")
+  const [photo, setPhoto] = useState("")
+  const [photoBusy, setPhotoBusy] = useState(false)
+  const [photoCheck, setPhotoCheck] = useState<{
+    provider: string
+    model: string
+    legible: boolean
+    matchesContext: boolean
+    summary: string
+  } | null>(null)
+  const photoRef = useRef<HTMLInputElement>(null)
+  const handleDeliveryPhoto = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ""
+    if (!file) return
+    try {
+      setPhoto(await compressImageFile(file))
+      setPhotoCheck(null)
+    } catch {
+      setPhotoCheck({
+        provider: "fallback",
+        model: "client",
+        legible: false,
+        matchesContext: false,
+        summary: tr("कृपया मान्य फोटो चुनें"),
+      })
+    }
+  }
+  const verifyDeliveryPhoto = async () => {
+    if (!photo) return
+    setPhotoBusy(true)
+    try {
+      setPhotoCheck(
+        await api(`/applications/${encodeURIComponent(detail.id)}/verify-photo`, {
+          body: { photo, asset, kind: "delivery" },
+        }),
+      )
+    } catch (e) {
+      setPhotoCheck({
+        provider: "fallback",
+        model: "error",
+        legible: false,
+        matchesContext: false,
+        summary: e instanceof Error ? e.message : tr("अनुरोध विफल रहा"),
+      })
+    } finally {
+      setPhotoBusy(false)
+    }
+  }
   const captureGeo = () => {
     if (!navigator.geolocation) {
       setGeoState("इस डिवाइस पर लोकेशन उपलब्ध नहीं")
@@ -150,6 +200,44 @@ export function ApplicationActionForm({
             <Icon name="map" size={14} />
             {geo ? `${geo.lat}, ${geo.lng}` : tr(geoState || "लोकेशन नहीं ली गई")}
           </div>
+          <input
+            ref={photoRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="sr-only"
+            onChange={(e) => void handleDeliveryPhoto(e)}
+          />
+          <button type="button" className="action-upload" onClick={() => photoRef.current?.click()}>
+            <Icon name="camera" size={15} /> {photo ? tr("फोटो बदलें") : tr("डिलीवरी फोटो लें")}
+          </button>
+          {photo && (
+            <button
+              type="button"
+              className="action-upload"
+              disabled={photoBusy}
+              onClick={() => void verifyDeliveryPhoto()}
+            >
+              <Icon name="check" size={15} />{" "}
+              {photoBusy ? tr("जाँच हो रही है…") : tr("AI से फोटो जाँचें")}
+            </button>
+          )}
+          {photo && (
+            <div className="delivery-photo-box">
+              <img src={photo} alt={tr("डिलीवरी फोटो")} />
+              {photoCheck && (
+                <div>
+                  <span className="ai-provider-badge">
+                    {photoCheck.provider === "fallback"
+                      ? tr("मैनुअल जाँच")
+                      : photoCheck.provider.toUpperCase()}{" "}
+                    • {photoCheck.model}
+                  </span>
+                  <p>{photoCheck.summary}</p>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
       <div className="action-form-buttons">

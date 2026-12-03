@@ -17,6 +17,7 @@ export function AdminWorkspace({ onNotify }: { onNotify: (message: string) => vo
     ["users", "यूज़र व भूमिकाएँ"],
     ["geography", "भूगोल"],
     ["forms", "सर्वे सेटिंग"],
+    ["ai", "AI मॉडल सेटिंग"],
     ["village", "ग्राम प्रोफाइल"],
     ["audit", "ऑडिट लॉग"],
   ]
@@ -41,7 +42,7 @@ export function AdminWorkspace({ onNotify }: { onNotify: (message: string) => vo
         ))}
       </div>
       {activeAdmin === "schemes" ? (
-        <AdminSchemes />
+        <AdminSchemes onNotify={onNotify} />
       ) : (
         <AdminModule active={activeAdmin} onNotify={onNotify} />
       )}

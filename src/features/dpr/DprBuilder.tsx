@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { Link } from "react-router"
 
+import { api } from "@/api/client"
 import { EmptyState } from "@/components/ui/EmptyState"
 import { Icon } from "@/components/ui/Icon"
 import { useTr } from "@/i18n/tr"
@@ -50,6 +51,8 @@ function DprForm({ data, compact }: { data: DprData; compact: boolean }) {
   const [documents, setDocuments] = useState(data.draft.documents)
   const [sent, setSent] = useState<SentDpr | null>(null)
   const [problem, setProblem] = useState("")
+  const [aiBusy, setAiBusy] = useState(false)
+  const [aiLabel, setAiLabel] = useState("")
 
   const money = financing(totalOf(items), data.scheme.subsidyPercent, data.scheme.maxCost)
   const busy = save.isPending || send.isPending
@@ -101,6 +104,24 @@ function DprForm({ data, compact }: { data: DprData; compact: boolean }) {
   }
   const toggleDoc = (doc: string) =>
     setDocuments(documents.includes(doc) ? documents.filter((d) => d !== doc) : [...documents, doc])
+  const draftWithAi = async () => {
+    setProblem("")
+    setAiBusy(true)
+    try {
+      const res = await api<{ provider: string; model: string; narrative: string }>(
+        `/dpr/${encodeURIComponent(data.household.code)}/${encodeURIComponent(data.scheme.code)}/ai-narrative`,
+        { body: { items } },
+      )
+      setRemarks(res.narrative)
+      setAiLabel(
+        `${res.provider === "fallback" ? tr("नियम सारांश") : res.provider.toUpperCase()} • ${res.model}`,
+      )
+    } catch (e) {
+      fail(e)
+    } finally {
+      setAiBusy(false)
+    }
+  }
 
   const statusLabel = data.draft.status === "filled" ? tr("भरा हुआ") : tr("ड्राफ्ट")
   return (
@@ -148,7 +169,14 @@ function DprForm({ data, compact }: { data: DprData; compact: boolean }) {
         {step === 4 && <EconomicsStep data={data} money={money} />}
         {step === 5 && <DocumentsStep docs={data.fit.docs} have={documents} onToggle={toggleDoc} />}
         {step === 6 && (
-          <VerifyStep checks={data.fit.checks} remarks={remarks} onRemarks={setRemarks} />
+          <VerifyStep
+            checks={data.fit.checks}
+            remarks={remarks}
+            onRemarks={setRemarks}
+            onGenerateAi={() => void draftWithAi()}
+            aiBusy={aiBusy}
+            aiLabel={aiLabel}
+          />
         )}
         {step === 7 && (
           <PreviewStep

@@ -4,6 +4,7 @@ import { z } from "zod"
 import { currentUser } from "../../middleware/auth.ts"
 import { msg } from "../../shared/i18n.ts"
 import { parse } from "../../shared/validation.ts"
+import { aiAdviceForDidi } from "./recommendations.ai.ts"
 import { listSurveyed, recommendationsForDidi } from "./recommendations.service.ts"
 import { askAboutBestScheme } from "./suggestions.ts"
 
@@ -23,6 +24,12 @@ recommendationsRouter.get("/", async (req, res) => {
 recommendationsRouter.get("/:code", async (req, res) => {
   const { code } = parse(z.object({ code: householdCode }), req.params)
   res.json(await recommendationsForDidi(code))
+})
+
+/** Generates AI stacking explanation and CRP pitch using Admin's selected LLM. */
+recommendationsRouter.post("/:code/ai-advice", async (req, res) => {
+  const { code } = parse(z.object({ code: householdCode }), req.params)
+  res.json(await aiAdviceForDidi(code))
 })
 
 /** CRP: "Ask Didi on her phone" about one recommended scheme (or her best fit). */

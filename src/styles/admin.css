@@ -334,3 +334,97 @@
   color: var(--ld-green-700);
   font-size: calc(11px * var(--font-scale));
 }
+.ai-settings-admin .card {
+  padding: 16px;
+}
+.ai-enable-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: calc(12.5px * var(--font-scale));
+  font-weight: 600;
+  color: #35483b;
+}
+.ai-provider-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.ai-provider-card {
+  padding: 12px;
+  border: 1px solid var(--ld-border);
+  border-radius: 9px;
+  background: #fafbf9;
+  text-align: left;
+  display: grid;
+  gap: 4px;
+}
+.ai-provider-card strong {
+  color: var(--ld-text-strong);
+  font-size: calc(13px * var(--font-scale));
+}
+.ai-provider-card small {
+  color: var(--ld-text-muted);
+  font-size: calc(11.5px * var(--font-scale));
+}
+.ai-provider-card.active {
+  border-color: #6f9e7f;
+  background: #e9f4ec;
+}
+.ai-config-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.ai-model-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+.ai-model-presets button {
+  border: 1px solid var(--ld-border-soft);
+  border-radius: 14px;
+  background: white;
+  color: #5b6960;
+  padding: 2px 9px;
+  font: 500 calc(11px * var(--font-scale)) Inter;
+}
+.ai-model-presets button.selected {
+  border-color: #79a188;
+  background: #e3f0e6;
+  color: #24633e;
+}
+.ai-key-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+  color: #6b7a70;
+  font-size: calc(11.5px * var(--font-scale));
+}
+.ai-test-status {
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: calc(12.5px * var(--font-scale));
+}
+.ai-test-status.ok {
+  background: #e7f4ea;
+  color: #24633e;
+}
+.ai-test-status.err {
+  background: #fae7e3;
+  color: #a94539;
+}
+.ai-settings-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}

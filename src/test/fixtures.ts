@@ -167,6 +167,38 @@ export function fakeApi(url: string): unknown {
   if (path === "/households") return [householdFixture]
   if (path === "/meta") return metaFixture
   if (path === "/survey-sections") return [{ code: "A", name: "पहचान", enabled: true }]
+  if (path === "/schemes")
+    return [
+      {
+        code: "PMMSY_POND",
+        name: "PMMSY – तालाब",
+        nameHi: "PMMSY – तालाब",
+        nameEn: "PMMSY – Pond",
+        department: "मत्स्य विभाग",
+        departmentCode: "FISH",
+        category: "livelihood",
+        maxProjectCost: 200000,
+        subsidyPercent: 60,
+        slaDays: 15,
+        active: true,
+        applications: 0,
+      },
+    ]
+  if (path === "/ai-settings")
+    return {
+      provider: "local",
+      model: "llama3.2:3b",
+      localEndpoint: "http://127.0.0.1:11434",
+      enabled: true,
+      hasApiKey: false,
+      apiKeySource: "none",
+      maskedApiKey: null,
+      defaults: {
+        local: "llama3.2:3b",
+        claude: "claude-sonnet-4-20250514",
+        gemini: "gemini-2.5-flash",
+      },
+    }
   if (path.startsWith("/applications/")) return null
   if (path === "/didi/me") return didiFixture
   if (path === "/didi/me/schemes")

@@ -58,3 +58,12 @@ export type DidiRecommendations = {
   entitlements: { code: string; name: string; department: string; since: string }[]
   applied: { id: string; status: string; scheme: string }[]
 }
+
+export type AiSchemeAdvice = {
+  provider: "local" | "claude" | "gemini" | "fallback"
+  model: string
+  fallbackReason?: string
+  stackingSummary: string
+  crpPitch: string
+  riskNotes: string[]
+}

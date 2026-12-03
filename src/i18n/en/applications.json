@@ -100,5 +100,11 @@
   "प्रिंट करें": "Print",
   "डाउनलोड के लिए प्रिंट विंडो में “PDF के रूप में सेव करें” चुनें": "To download, choose “Save as PDF” in the print window",
   "इनबॉक्स पर वापस": "Back to inbox",
-  "आवेदन की प्रगति": "Application progress"
+  "आवेदन की प्रगति": "Application progress",
+  "फोटो बदलें": "Change photo",
+  "डिलीवरी फोटो लें": "Capture delivery photo",
+  "जाँच हो रही है…": "Verifying…",
+  "AI से फोटो जाँचें": "Verify photo with AI",
+  "डिलीवरी फोटो": "Delivery photo",
+  "मैनुअल जाँच": "Manual review"
 }

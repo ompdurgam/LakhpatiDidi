@@ -103,10 +103,16 @@ export function VerifyStep({
   checks,
   remarks,
   onRemarks,
+  onGenerateAi,
+  aiBusy,
+  aiLabel,
 }: {
   checks: DprData["fit"]["checks"]
   remarks: string
   onRemarks: (value: string) => void
+  onGenerateAi?: () => void
+  aiBusy?: boolean
+  aiLabel?: string
 }) {
   const tr = useTr()
   return (
@@ -123,7 +129,15 @@ export function VerifyStep({
         </div>
       ))}
       <label className="verification-remarks">
-        <span>{tr("सत्यापन टिप्पणी")}</span>
+        <div className="dpr-remarks-head">
+          <span>{tr("सत्यापन टिप्पणी")}</span>
+          {onGenerateAi && (
+            <button type="button" className="secondary" disabled={aiBusy} onClick={onGenerateAi}>
+              {aiBusy ? tr("विवरण बन रहा है…") : tr("AI विवरण तैयार करें")}
+            </button>
+          )}
+        </div>
+        {aiLabel && <small className="ai-provider-badge">{aiLabel}</small>}
         <textarea
           value={remarks}
           maxLength={500}

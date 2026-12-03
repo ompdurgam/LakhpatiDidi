@@ -95,6 +95,7 @@ export const roleNav: Record<Role, NavItem[]> = {
     { icon: "people", label: "admin.users", path: "/admin/users" },
     { icon: "map", label: "admin.geography", path: "/admin/geography" },
     { icon: "settings", label: "admin.survey", path: "/admin/survey" },
+    { icon: "settings", label: "admin.ai", path: "/admin/ai" },
   ],
 }
 

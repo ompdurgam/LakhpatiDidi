@@ -2,6 +2,7 @@ import { Router } from "express"
 
 import { query } from "./db/pool.ts"
 import { requireAuth, requireRole } from "./middleware/auth.ts"
+import { aiSettingsRouter } from "./modules/admin/aiSettings.routes.ts"
 import { auditLogsRouter } from "./modules/admin/auditLogs.routes.ts"
 import {
   officerMappingsRouter,
@@ -62,6 +63,7 @@ export function apiRouter() {
   api.use("/surveys", surveysRouter)
   // Full contact details of every account: admins only.
   api.use("/users", requireRole("admin"), usersRouter)
+  api.use("/ai-settings", requireRole("admin"), aiSettingsRouter)
   api.use("/survey-sections", surveySectionsRouter)
   api.use("/audit-logs", auditLogsRouter)
   api.use("/schemes", schemesRouter)

@@ -58,6 +58,7 @@ const screens: [Role, string, RegExp][] = [
   ["admin", "/admin/users", /यूज़र और भूमिकाएँ/],
   ["admin", "/admin/geography", /भूगोल मास्टर/],
   ["admin", "/admin/survey", /सर्वे सेक्शन/],
+  ["admin", "/admin/ai", /AI \/ LLM प्रदाता चयन/],
   ["admin", "/admin/village", /ग्राम प्रोफाइल/],
   ["admin", "/admin/audit", /ऑडिट लॉग/],
 ]

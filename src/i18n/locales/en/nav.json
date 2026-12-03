@@ -46,7 +46,8 @@
     "schemes": "Scheme master",
     "users": "Users",
     "geography": "Geography",
-    "survey": "Form settings"
+    "survey": "Form settings",
+    "ai": "AI settings"
   },
   "didi": {
     "profile": "Profile",

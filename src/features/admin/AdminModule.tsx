@@ -1,5 +1,6 @@
 import { useResource } from "@/api/hooks"
 import { Icon } from "@/components/ui/Icon"
+import { AdminAiSettings } from "@/features/admin/AdminAiSettings"
 import { AdminAuditLog } from "@/features/admin/AdminAuditLog"
 import { AdminGeography } from "@/features/admin/AdminGeography"
 import { AdminMapping } from "@/features/admin/AdminMapping"
@@ -24,6 +25,7 @@ export function AdminModule({
   if (active === "users") return <AdminUsers onNotify={onNotify} />
   if (active === "geography") return <AdminGeography />
   if (active === "forms") return <AdminSurveySettings onNotify={onNotify} />
+  if (active === "ai") return <AdminAiSettings onNotify={onNotify} />
   if (active === "audit") return <AdminAuditLog />
   if (active === "village") return <AdminVillageProfiles />
   return null

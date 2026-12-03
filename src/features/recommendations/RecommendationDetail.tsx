@@ -1,18 +1,38 @@
-import type { ReactNode } from "react"
+import { type ReactNode, useState } from "react"
 import { Link } from "react-router"
 
+import { api } from "@/api/client"
 import { EmptyState } from "@/components/ui/EmptyState"
 import { Icon } from "@/components/ui/Icon"
 import { useTr } from "@/i18n/tr"
 import { rupees } from "@/lib/money"
 
 import { RecommendationCard } from "./RecommendationCard"
+import type { AiSchemeAdvice } from "./types"
 import { useDidiRecommendations } from "./useRecommendations"
 
 /** One Didi's personalised scheme recommendations and how far they take her toward ₹1 lakh. */
 export function RecommendationDetail({ code, compact }: { code: string; compact: boolean }) {
   const tr = useTr()
   const { data, error, loading, reload } = useDidiRecommendations(code)
+  const [advice, setAdvice] = useState<AiSchemeAdvice | null>(null)
+  const [aiBusy, setAiBusy] = useState(false)
+  const [aiError, setAiError] = useState("")
+  const loadAdvice = async () => {
+    setAiBusy(true)
+    setAiError("")
+    try {
+      setAdvice(
+        await api<AiSchemeAdvice>(`/recommendations/${encodeURIComponent(code)}/ai-advice`, {
+          method: "POST",
+        }),
+      )
+    } catch (e) {
+      setAiError(e instanceof Error ? e.message : tr("अनुरोध विफल रहा"))
+    } finally {
+      setAiBusy(false)
+    }
+  }
   const wrap = (body: ReactNode) => (
     <div className={compact ? "phone-content field-detail-page" : "field-detail-page wide"}>
       <Link to="/field/recommendations" className="back-link">
@@ -79,6 +99,54 @@ export function RecommendationDetail({ code, compact }: { code: string; compact:
               </li>
             ))}
           </ol>
+        )}
+      </section>
+
+      <section className="ai-advisor-card">
+        <div className="ai-advisor-head">
+          <div>
+            <strong>{tr("AI आजीविका व योजना सलाह")}</strong>
+            {advice && (
+              <span className="ai-provider-badge">
+                {advice.provider === "fallback" ? tr("नियम सारांश") : advice.provider.toUpperCase()}{" "}
+                • {advice.model}
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            className="secondary"
+            disabled={aiBusy}
+            onClick={() => void loadAdvice()}
+          >
+            {aiBusy
+              ? tr("विश्लेषण हो रहा है…")
+              : advice
+                ? tr("पुनः बनाएँ")
+                : tr("AI सलाह प्राप्त करें")}
+          </button>
+        </div>
+        {aiError && (
+          <p className="form-error" role="alert">
+            {aiError}
+          </p>
+        )}
+        {advice && (
+          <div className="ai-advisor-body">
+            <p>
+              <b>{tr("योजना संयोजन:")}</b> {advice.stackingSummary}
+            </p>
+            <p>
+              <b>{tr("दीदी के लिए संवाद:")}</b> {advice.crpPitch}
+            </p>
+            {advice.riskNotes.length > 0 && (
+              <ul>
+                {advice.riskNotes.map((note) => (
+                  <li key={note}>{note}</li>
+                ))}
+              </ul>
+            )}
+          </div>
         )}
       </section>
 
