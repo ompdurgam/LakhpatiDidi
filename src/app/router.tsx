@@ -103,6 +103,7 @@ export const routes: RouteObject[] = [
         { path: "didi/tasks", ...page(didi, (m) => m.DidiTasksPage) },
         { path: "didi/schemes", ...page(didi, (m) => m.DidiSchemesPage) },
         { path: "didi/applications", ...page(didi, (m) => m.DidiApplicationsPage) },
+        { path: "didi/ask", ...page(didi, (m) => m.DidiHelpPage) },
       ]),
       guarded("admin", [
         { path: "admin", element: <Navigate to="/admin/schemes" replace /> },

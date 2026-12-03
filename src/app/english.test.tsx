@@ -43,6 +43,7 @@ const screens: [Role, string][] = [
   ["didi", "/didi"],
   ["didi", "/didi/tasks"],
   ["didi", "/didi/applications"],
+  ["didi", "/didi/ask"],
   ["district", "/district/map/district/374"],
   ["admin", "/admin/schemes"],
   ["admin", "/admin/mapping"],

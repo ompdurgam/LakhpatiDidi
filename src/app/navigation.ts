@@ -89,6 +89,7 @@ export const roleNav: Record<Role, NavItem[]> = {
     { icon: "check", label: "didi.tasks", path: "/didi/tasks" },
     { icon: "scheme", label: "didi.schemes", path: "/didi/schemes" },
     { icon: "file", label: "didi.applications", path: "/didi/applications" },
+    { icon: "help", label: "didi.ask", path: "/didi/ask" },
   ],
   admin: [
     { icon: "scheme", label: "admin.schemes", path: "/admin/schemes" },

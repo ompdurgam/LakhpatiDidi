@@ -48,5 +48,19 @@
   "इन योजनाओं से आय +{{extra}} बढ़ सकती है": "These schemes can add +{{extra}} to your income",
   "अभी आपके लिए कोई नई योजना नहीं है। सर्वे अपडेट होने पर यहाँ दिखेगी।": "No new schemes for you right now. They will show here when your survey is updated.",
   "आपके हक़ की योजनाएँ": "Schemes you are entitled to",
-  "आप इनकी पात्र हैं पर अभी लाभ नहीं मिला — CRP से बात करें": "You qualify for these but haven't received them yet — talk to your CRP"
+  "आप इनकी पात्र हैं पर अभी लाभ नहीं मिला — CRP से बात करें": "You qualify for these but haven't received them yet — talk to your CRP",
+  "दीदी सहायक": "Didi Sahayak",
+  "अपनी आय, योजनाओं, दस्तावेज़ों और आवेदन की स्थिति के बारे में सरल भाषा में पूछें।": "Ask about your income, schemes, documents, and application status in simple words.",
+  "मुझे कौन सी योजना मिल सकती है?": "Which schemes can I get?",
+  "मेरे आवेदन की स्थिति क्या है?": "Where is my application?",
+  "लखपति बनने के लिए क्या करूँ?": "What should I do to become Lakhpati?",
+  "मेरी आय और स्रोत बताओ": "Tell me my income and sources",
+  "नमस्ते {{name}} जी! ऊपर दिए गए किसी सवाल पर टैप करें या नीचे अपना प्रश्न लिखें।": "Namaste {{name}}! Tap a question above or type your question below.",
+  "सहायक सारांश": "Assistant summary",
+  "सुनें": "Listen",
+  "जवाब तैयार हो रहा है…": "Preparing answer…",
+  "यहाँ अपना प्रश्न लिखें…": "Type your question here…",
+  "सुन रहा है…": "Listening…",
+  "बोलें": "Speak",
+  "पूछें": "Ask"
 }

@@ -201,6 +201,13 @@ export function fakeApi(url: string): unknown {
     }
   if (path.startsWith("/applications/")) return null
   if (path === "/didi/me") return didiFixture
+  if (path === "/didi/me/help")
+    return {
+      provider: "fallback",
+      model: "profile-summary",
+      answer: "आपकी वर्तमान वार्षिक आय ₹78,500 है।",
+      suggestions: ["मुझे कौन सी योजना मिल सकती है?"],
+    }
   if (path === "/didi/me/schemes")
     return {
       income: recommendationsFixture.household.income,

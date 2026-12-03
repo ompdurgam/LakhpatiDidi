@@ -53,6 +53,7 @@ const screens: [Role, string, RegExp][] = [
   ["didi", "/didi/tasks", /मेरे कार्य/],
   ["didi", "/didi/applications", /मेरे आवेदन/],
   ["didi", "/didi/schemes", /PMMSY – तालाब/],
+  ["didi", "/didi/ask", /दीदी सहायक/],
   ["admin", "/admin/schemes", /योजना मास्टर/],
   ["admin", "/admin/mapping", /विभाग एवं अधिकारी मैपिंग/],
   ["admin", "/admin/users", /यूज़र और भूमिकाएँ/],

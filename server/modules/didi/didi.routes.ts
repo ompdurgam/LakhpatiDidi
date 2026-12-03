@@ -6,6 +6,7 @@ import { notFound } from "../../shared/errors.ts"
 import { msg } from "../../shared/i18n.ts"
 import { parse } from "../../shared/validation.ts"
 import { getDidiApplication } from "./didi.applications.ts"
+import { answerDidiHelp } from "./didi.help.ts"
 import { answerScheme, getDidiSchemes } from "./didi.schemes.ts"
 import { getDidiProfile } from "./didi.service.ts"
 
@@ -45,4 +46,22 @@ didiRouter.post("/me/schemes/:code/interest", async (req, res) => {
 /** Full detail of one of her own applications (for the detail view and the printable copy). */
 didiRouter.get("/me/applications/:code", async (req, res) => {
   res.json(await getDidiApplication(currentUser(res).mobile, String(req.params.code).slice(0, 40)))
+})
+
+const helpBody = z.object({
+  question: z
+    .string()
+    .trim()
+    .min(2, { error: () => msg("कृपया अपना प्रश्न लिखें") })
+    .max(400),
+  history: z
+    .array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().max(600) }))
+    .max(6)
+    .catch([]),
+})
+
+/** Grounded AI assistant ("Didi Sahayak") using her own profile, schemes, and applications. */
+didiRouter.post("/me/help", async (req, res) => {
+  const { question, history } = parse(helpBody, req.body)
+  res.json(await answerDidiHelp(currentUser(res).mobile, question, history))
 })
