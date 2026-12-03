@@ -2,9 +2,38 @@ import { z } from "zod"
 
 import { mobile, text } from "../../shared/validation.ts"
 
+const QUARTERS = ["Q1", "Q2", "Q3", "Q4"] as const
+
+const MONTH_TO_QUARTER: Record<string, string> = {
+  Jan: "Q1",
+  Feb: "Q1",
+  Mar: "Q1",
+  Apr: "Q2",
+  May: "Q2",
+  Jun: "Q2",
+  Jul: "Q3",
+  Aug: "Q3",
+  Sep: "Q3",
+  Oct: "Q4",
+  Nov: "Q4",
+  Dec: "Q4",
+}
+
+/** Normalizes active quarter codes (Q1–Q4), mapping any legacy Jan..Dec month names. */
+export function normalizeQuarters(items: string[]): string[] {
+  const mapped = new Set(
+    items
+      .map((item) => MONTH_TO_QUARTER[item] ?? item)
+      .filter((item): item is (typeof QUARTERS)[number] =>
+        (QUARTERS as readonly string[]).includes(item),
+      ),
+  )
+  return QUARTERS.filter((q) => mapped.has(q))
+}
+
 export const incomeEntry = z.object({
   name: z.coerce.string().transform((s) => s.slice(0, 80)),
-  months: z.array(z.string()).catch([]),
+  months: z.array(z.string()).catch([]).transform(normalizeQuarters),
   gross: z.coerce.number().catch(0),
   cost: z.coerce.number().catch(0),
 })

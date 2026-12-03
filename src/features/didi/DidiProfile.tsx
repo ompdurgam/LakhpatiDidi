@@ -79,7 +79,7 @@ export function DidiProfile() {
                 <li key={s.name}>
                   <div>
                     <strong>{tr(s.name)}</strong>
-                    <small>{tr("{{n}} महीने", { n: s.months.length })}</small>
+                    <small>{tr("{{n}} तिमाही", { n: s.months.length })}</small>
                   </div>
                   <b>{rupees(s.net)}</b>
                 </li>

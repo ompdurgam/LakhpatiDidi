@@ -140,9 +140,9 @@ SET h.didi_name_en = n.en;
 INSERT INTO tbl_household_income_sources (household_id, source_name, months_active, gross_income, cost, financial_year)
 SELECT h.id, s.name, s.months, s.gross, s.cost, '2026-27'
 FROM tbl_households h
-JOIN (SELECT 'फसल/खेती' name, 'Jun,Jul,Aug,Sep,Oct,Nov' months, 42000 gross, 10000 cost
-      UNION ALL SELECT 'वन उपज',        'Mar,Apr,May',                          24000, 5500
-      UNION ALL SELECT 'स्थानीय मजदूरी', 'Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct', 30000, 2000) s
+JOIN (SELECT 'फसल/खेती' name, 'Q2,Q3,Q4' months, 42000 gross, 10000 cost
+      UNION ALL SELECT 'वन उपज',        'Q1,Q2',                          24000, 5500
+      UNION ALL SELECT 'स्थानीय मजदूरी', 'Q1,Q2,Q3,Q4', 30000, 2000) s
 WHERE h.hh_code = 'HH-BST-JGD-000123';
 
 INSERT INTO tbl_household_loans (household_id, lender_type, principal, interest_rate_pa, outstanding, purpose)

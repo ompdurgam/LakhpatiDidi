@@ -4,6 +4,7 @@ import { SurveyDraftContext } from "@/components/ui/draft"
 import { Icon } from "@/components/ui/Icon"
 import type { IncomeEntry } from "@/features/survey/types"
 import { useTr } from "@/i18n/tr"
+import { lakhpatiMeterMetrics } from "@/lib/lakhpatiMeter"
 import { useSession } from "@/stores/session"
 
 /** Income-baseline (section B) sources each livelihood section (E–K, by step index) covers. */
@@ -57,6 +58,7 @@ export function SurveyReview({
     .filter(([index, names]) => isApplicable(Number(index)) && baseline(names) <= 0)
     .map(([index]) => ({ index: Number(index), section: sections[Number(index)] }))
   const activeSources = incomeEntries.filter((e) => e.gross - e.cost > 0).length
+  const meter = lakhpatiMeterMetrics(net)
   const updateOtp = (index: number, value: string) =>
     setOtp(otp.map((digit, digitIndex) => (digitIndex === index ? value.slice(-1) : digit)))
   return (
@@ -111,25 +113,30 @@ export function SurveyReview({
           </div>
         ))}
       </section>
-      <div className="review-meter">
+      <div className={`review-meter${meter.reached ? " lakhpati" : ""}`}>
         <div>
           <span>{tr("अंतिम लखपति मीटर")}</span>
-          <strong>₹{net.toLocaleString("en-IN")} / ₹1,00,000</strong>
+          <strong>
+            ₹{net.toLocaleString("en-IN")}
+            {meter.extra > 0 ? ` (+₹${meter.extra.toLocaleString("en-IN")})` : " / ₹1,00,000"}
+          </strong>
         </div>
-        <div className="meter-scale">
-          <i style={{ width: `${Math.min(net / 1000, 100)}%` }} />
-          <b className="threshold-mark">
-            <small>₹80K</small>
-          </b>
-          <b className="lakhpati-mark">
+        <div className={`meter-scale${meter.reached ? " lakhpati" : ""}`}>
+          <i style={{ width: `${meter.fillPct}%` }} />
+          <b className="lakhpati-mark" style={{ left: `${meter.markPct}%` }}>
             <small>₹1L</small>
           </b>
         </div>
         <p>
-          {tr("सक्रिय आय स्रोत: {{n}} • लक्ष्य तक ₹{{amount}} बाकी", {
-            n: activeSources,
-            amount: Math.max(0, 100000 - net).toLocaleString("en-IN"),
-          })}
+          {meter.extra > 0
+            ? tr("सक्रिय आय स्रोत: {{n}} • ₹1L से +₹{{amount}} अधिक", {
+                n: activeSources,
+                amount: meter.extra.toLocaleString("en-IN"),
+              })
+            : tr("सक्रिय आय स्रोत: {{n}} • लक्ष्य तक ₹{{amount}} बाकी", {
+                n: activeSources,
+                amount: Math.max(0, 100000 - net).toLocaleString("en-IN"),
+              })}
         </p>
       </div>
       <section className="consent-panel">

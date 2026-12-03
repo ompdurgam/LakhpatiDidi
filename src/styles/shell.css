@@ -1225,6 +1225,12 @@ tbody tr:hover {
   height: 100%;
   background: linear-gradient(90deg, #e2a324, #2e7950);
 }
+.lakhpati-meter .meter i {
+  background: linear-gradient(90deg, #df7262, var(--ld-red-600));
+}
+.lakhpati-meter.lakhpati .meter i {
+  background: var(--ld-green-600);
+}
 .lakhpati-meter p {
   margin: 0;
   font-size: calc(14px * var(--font-scale));

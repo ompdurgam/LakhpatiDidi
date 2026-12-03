@@ -122,7 +122,7 @@ export const didiFixture = {
   meter: {
     income: 78500,
     target: 100000,
-    threshold: 80000,
+    threshold: 100000,
     remaining: 21500,
     percent: 79,
     status: "in_progress",
@@ -130,8 +130,8 @@ export const didiFixture = {
     activeSources: 3,
   },
   incomeSources: [
-    { name: "फसल/खेती", months: ["Jun", "Jul", "Aug"], gross: 42000, cost: 10000, net: 32000 },
-    { name: "वन उपज", months: ["Mar", "Apr"], gross: 24000, cost: 5500, net: 18500 },
+    { name: "फसल/खेती", months: ["Q2", "Q3"], gross: 42000, cost: 10000, net: 32000 },
+    { name: "वन उपज", months: ["Q1", "Q2"], gross: 24000, cost: 5500, net: 18500 },
   ],
   gaps: [
     {

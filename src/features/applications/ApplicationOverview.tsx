@@ -2,6 +2,7 @@ import type { ApplicationDetail } from "@/api/types"
 import { Icon } from "@/components/ui/Icon"
 import { Timeline } from "@/components/ui/Timeline"
 import { useTr } from "@/i18n/tr"
+import { lakhpatiMeterMetrics } from "@/lib/lakhpatiMeter"
 
 import { slaBanner } from "./applicationSla"
 
@@ -25,6 +26,7 @@ export function ApplicationOverview({
     ["GPDP संदर्भ", detail.gpdpRef ?? "—"],
     ["VPRP संदर्भ", detail.vprpRef ?? "—"],
   ]
+  const meter = lakhpatiMeterMetrics(detail.currentIncome)
   return (
     <>
       <div className={`application-sla ${sla.tone}`}>
@@ -34,15 +36,18 @@ export function ApplicationOverview({
           <span>{tr(sla.sub)}</span>
         </div>
       </div>
-      <div className="lakhpati-meter">
+      <div className={`lakhpati-meter${meter.reached ? " lakhpati" : ""}`}>
         <div>
           <span>{tr("वर्तमान वार्षिक आय")}</span>
           <strong>
-            ₹{detail.currentIncome.toLocaleString("en-IN")} <small>/ ₹1,00,000</small>
+            ₹{detail.currentIncome.toLocaleString("en-IN")}{" "}
+            <small>
+              {meter.extra > 0 ? `(+₹${meter.extra.toLocaleString("en-IN")})` : "/ ₹1,00,000"}
+            </small>
           </strong>
         </div>
         <div className="meter">
-          <i style={{ width: `${Math.min(detail.currentIncome / 1000, 100)}%` }} />
+          <i style={{ width: `${meter.fillPct}%` }} />
         </div>
         <p>
           {tr("इस योजना के बाद अनुमानित आय:")}{" "}

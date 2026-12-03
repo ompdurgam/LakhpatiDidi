@@ -170,7 +170,7 @@ test.describe("households & surveys", () => {
       ...overrides,
     },
     incomeEntries: [
-      { name: "फसल/खेती", months: ["Jun"], gross, cost: 8000 },
+      { name: "फसल/खेती", months: ["Q2"], gross, cost: 8000 },
       { name: "पशुपालन", months: [], gross: 20000, cost: 3000 },
     ],
   })
@@ -446,7 +446,7 @@ test.describe("didi (PLD) profile", () => {
           गाँव: "बड़ांजी",
           "सामाजिक वर्ग": "OBC",
         },
-        incomeEntries: [{ name: "फसल/खेती", months: ["Jun"], gross: 90000, cost: 10000 }],
+        incomeEntries: [{ name: "फसल/खेती", months: ["Q2"], gross: 90000, cost: 10000 }],
         sections: ["A"],
       },
     })

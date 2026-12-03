@@ -375,11 +375,11 @@
 }
 .month-chips {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 4px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
 }
 .month-chips button {
-  height: 25px;
+  height: 30px;
   border: 1px solid var(--ld-border-soft);
   border-radius: 5px;
   background: white;
@@ -480,7 +480,10 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #e1a82f, #4a885f);
+  background: linear-gradient(90deg, #df7262, var(--ld-red-600));
+}
+.meter-scale.lakhpati > i {
+  background: var(--ld-green-600);
 }
 .meter-scale > b {
   position: absolute;
@@ -498,11 +501,8 @@
   color: #7d6943;
   font: 600 calc(11px * var(--font-scale)) Inter;
 }
-.threshold-mark {
-  left: 80%;
-}
 .lakhpati-mark {
-  right: 0;
+  transform: translateX(-1px);
   background: var(--ld-green-600) !important;
 }
 .meter-labels {

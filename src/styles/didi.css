@@ -75,6 +75,9 @@
   height: 14px;
   border-radius: 99px;
 }
+.didi-meter .meter i {
+  background: linear-gradient(90deg, #df7262, var(--ld-red-600));
+}
 .didi-meter-mark {
   position: absolute;
   top: -4px;
@@ -82,6 +85,10 @@
   height: 22px;
   background: #e7a72c;
   transform: translateX(-1px);
+}
+.didi-meter.lakhpati .meter i,
+.didi-meter.lakhpati .didi-meter-mark {
+  background: var(--ld-green-600);
 }
 .didi-meter-note {
   margin: 14px 0 0;

@@ -8,11 +8,12 @@ import {
   lifecycleHi,
   type LifecycleStatus,
 } from "../households/households.labels.ts"
+import { normalizeQuarters } from "../surveys/surveys.schemas.ts"
 import { entitlements, monthlyIncome } from "./didi.journey.ts"
 import { buildTasks, progress } from "./didi.tasks.ts"
 
-/** Income at which a Didi is "on the threshold" of Lakhpati. */
-const THRESHOLD_INCOME = 80_000
+/** Income at which a Didi reaches the Lakhpati meter threshold. */
+const THRESHOLD_INCOME = 100_000
 
 /**
  * The signed-in Didi's own profile, found by her verified mobile number.
@@ -115,9 +116,11 @@ export async function getDidiProfile(mobile: string) {
     },
     incomeSources: sources.map((r) => ({
       name: r.source_name as string,
-      months: String(r.months_active || "")
-        .split(",")
-        .filter(Boolean),
+      months: normalizeQuarters(
+        String(r.months_active || "")
+          .split(",")
+          .filter(Boolean),
+      ),
       gross: Number(r.gross_income),
       cost: Number(r.cost),
       net: Number(r.net_income),
