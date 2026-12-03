@@ -34,8 +34,8 @@ export function DidiProfile() {
   return (
     <div className="page didi-page">
       <div className="didi-hero">
-        <span className="didi-avatar" aria-hidden="true">
-          {p.initials}
+        <span className="didi-avatar" aria-hidden={p.photo ? undefined : true}>
+          {p.photo ? <img src={p.photo} alt={p.name} /> : p.initials}
         </span>
         <div>
           <span className="eyebrow">{tr("मेरी प्रोफ़ाइल")}</span>

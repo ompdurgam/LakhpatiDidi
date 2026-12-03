@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { msg } from "../../shared/i18n.ts"
 import { mobile, text } from "../../shared/validation.ts"
 
 const QUARTERS = ["Q1", "Q2", "Q3", "Q4"] as const
@@ -55,6 +56,14 @@ export const householdCode = z
   .trim()
   .regex(/^[A-Za-z0-9-]{1,30}$/)
 
+export const didiPhoto = z
+  .string()
+  .trim()
+  .max(2_000_000, { error: () => msg("फोटो का आकार बहुत बड़ा है") })
+  .regex(/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i, {
+    error: () => msg("अमान्य फोटो प्रारूप"),
+  })
+
 export const surveyBody = z.object({
   // Set when completing the survey of a Didi already on record (e.g. the PLD list).
   householdCode: householdCode.optional().catch(undefined),
@@ -65,6 +74,7 @@ export const surveyBody = z.object({
     .catch([])
     .transform((s) => (s.length ? s.join("").slice(0, 30) : "ABCDEFGHIJK")),
   consentMethod: z.enum(["OTP", "thumb", "sign"]).catch("OTP"),
+  photo: z.preprocess((v) => (v === "" || v === null ? undefined : v), didiPhoto.optional()),
 })
 
 /** Household fields extracted from the free-form responses. */

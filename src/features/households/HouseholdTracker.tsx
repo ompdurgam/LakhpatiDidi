@@ -127,7 +127,9 @@ function Profile({ tracker: { profile, milestones } }: { tracker: Tracker }) {
   return (
     <>
       <div className="tracker-profile">
-        <div className="avatar large">{profile.initials}</div>
+        <div className="avatar large">
+          {profile.photo ? <img src={profile.photo} alt={profile.name} /> : profile.initials}
+        </div>
         <div>
           <h3>{profile.name}</h3>
           <p>

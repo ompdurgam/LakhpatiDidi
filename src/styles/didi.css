@@ -26,9 +26,15 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
+  overflow: hidden;
   background: #e1a13e;
   color: #194b31;
   font: 700 calc(24px * var(--font-scale)) Inter;
+}
+.didi-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .didi-page .card {

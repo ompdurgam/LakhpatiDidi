@@ -174,11 +174,17 @@ nav a b {
   height: 35px;
   flex: 0 0 auto;
   border-radius: 50%;
+  overflow: hidden;
   background: #e1a13e;
   color: #194b31;
   display: grid;
   place-items: center;
   font: 700 calc(16px * var(--font-scale)) Inter;
+}
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .profile strong,
 .profile span {

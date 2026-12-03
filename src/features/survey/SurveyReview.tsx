@@ -1,10 +1,11 @@
-import { useContext, useState } from "react"
+import { type ChangeEvent, useContext, useEffect, useRef, useState } from "react"
 
 import { SurveyDraftContext } from "@/components/ui/draft"
 import { Icon } from "@/components/ui/Icon"
 import type { IncomeEntry } from "@/features/survey/types"
 import { useTr } from "@/i18n/tr"
 import { lakhpatiMeterMetrics } from "@/lib/lakhpatiMeter"
+import { captureVideoFrame, compressImageFile, formatPhotoTimestamp } from "@/lib/photoCapture"
 import { useSession } from "@/stores/session"
 
 /** Income-baseline (section B) sources each livelihood section (E–K, by step index) covers. */
@@ -23,20 +24,93 @@ export function SurveyReview({
   isApplicable,
   setStep,
   incomeEntries,
+  photo: controlledPhoto,
+  photoAt: controlledPhotoAt,
+  onPhotoChange,
   onSubmit,
 }: {
   sections: string[]
   isApplicable: (index: number) => boolean
   setStep: (index: number) => void
   incomeEntries: IncomeEntry[]
+  photo?: string
+  photoAt?: string
+  onPhotoChange?: (photo: string, photoAt: string) => void
   onSubmit: (consentMethod: string) => void
 }) {
   const tr = useTr()
   const [open, setOpen] = useState(0)
-  const [photo, setPhoto] = useState(false)
+  const [localPhoto, setLocalPhoto] = useState("")
+  const [localPhotoAt, setLocalPhotoAt] = useState("")
+  const [photoError, setPhotoError] = useState("")
+  const [cameraOpen, setCameraOpen] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const streamRef = useRef<MediaStream | null>(null)
   const [method, setMethod] = useState("OTP")
   const [otp, setOtp] = useState(["", "", "", "", "", ""])
-  const [photoAt, setPhotoAt] = useState("")
+  const photo = controlledPhoto ?? localPhoto
+  const photoAt = controlledPhotoAt ?? localPhotoAt
+  const savePhoto = (nextPhoto: string) => {
+    const at = formatPhotoTimestamp()
+    setPhotoError("")
+    if (onPhotoChange) onPhotoChange(nextPhoto, at)
+    else {
+      setLocalPhoto(nextPhoto)
+      setLocalPhotoAt(at)
+    }
+  }
+  const stopCamera = () => {
+    streamRef.current?.getTracks().forEach((track) => track.stop())
+    streamRef.current = null
+    setCameraOpen(false)
+  }
+  useEffect(() => {
+    if (!cameraOpen || !videoRef.current || !streamRef.current) return
+    videoRef.current.srcObject = streamRef.current
+  }, [cameraOpen])
+  useEffect(() => () => streamRef.current?.getTracks().forEach((track) => track.stop()), [])
+  const openCapture = async () => {
+    setPhotoError("")
+    const canStream =
+      typeof navigator !== "undefined" &&
+      Boolean(navigator.mediaDevices?.getUserMedia) &&
+      !window.matchMedia?.("(pointer: coarse)")?.matches
+    if (!canStream) {
+      fileInputRef.current?.click()
+      return
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "environment" },
+        audio: false,
+      })
+      streamRef.current = stream
+      setCameraOpen(true)
+    } catch {
+      fileInputRef.current?.click()
+    }
+  }
+  const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ""
+    if (!file) return
+    try {
+      savePhoto(await compressImageFile(file))
+    } catch {
+      setPhotoError(tr("कृपया मान्य फोटो चुनें"))
+    }
+  }
+  const takeSnapshot = () => {
+    if (!videoRef.current) return
+    try {
+      savePhoto(captureVideoFrame(videoRef.current))
+      stopCamera()
+    } catch {
+      stopCamera()
+      setPhotoError(tr("कृपया मान्य फोटो चुनें"))
+    }
+  }
   const user = useSession((s) => s.user)
   const today = new Date().toLocaleDateString("en-IN", {
     day: "2-digit",
@@ -141,23 +215,29 @@ export function SurveyReview({
       </div>
       <section className="consent-panel">
         <h4>{tr("दीदी की पहचान और सहमति")}</h4>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="sr-only"
+          data-testid="didi-photo-input"
+          aria-label={tr("दीदी फोटो कैप्चर करें")}
+          onChange={handleFile}
+        />
         <button
+          type="button"
           className={`photo-capture ${photo ? "captured" : ""}`}
-          onClick={() => {
-            setPhoto(true)
-            setPhotoAt(
-              new Date().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }),
-            )
-          }}
+          onClick={() => void openCapture()}
         >
           {photo ? (
             <>
-              <span className="didi-photo">
-                <Icon name="check" size={16} />
-              </span>
+              <img className="didi-photo-thumb" src={photo} alt={tr("दीदी फोटो")} />
               <div>
                 <strong>{tr("फोटो कैप्चर हुआ")}</strong>
-                <small>{photoAt}</small>
+                <small>
+                  {photoAt} • {tr("पुनः लें")}
+                </small>
               </div>
               <Icon name="check" size={18} />
             </>
@@ -174,6 +254,34 @@ export function SurveyReview({
             </>
           )}
         </button>
+        {cameraOpen && (
+          <div className="camera-preview">
+            <video ref={videoRef} autoPlay playsInline muted />
+            <div className="camera-actions">
+              <button type="button" className="primary" onClick={takeSnapshot}>
+                {tr("फोटो लें")}
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => {
+                  stopCamera()
+                  fileInputRef.current?.click()
+                }}
+              >
+                {tr("फाइल चुनें")}
+              </button>
+              <button type="button" className="secondary" onClick={stopCamera}>
+                {tr("रद्द करें")}
+              </button>
+            </div>
+          </div>
+        )}
+        {photoError && (
+          <p className="form-error" role="alert">
+            {photoError}
+          </p>
+        )}
         <div className="consent-method">
           <span>{tr("अंगूठा / OTP से सहमति")}</span>
           <div>

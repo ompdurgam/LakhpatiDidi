@@ -8,7 +8,7 @@ export const config = {
   otpMaxAttempts: 5,
   otpRequestsPer15Min: 5,
   sessionHours: 12,
-  jsonLimit: "1mb",
+  jsonLimit: "5mb",
   db: {
     host: process.env.DB_HOST ?? "127.0.0.1",
     port: Number(process.env.DB_PORT ?? 3306),

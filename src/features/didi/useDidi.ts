@@ -12,6 +12,7 @@ export type DidiProfileData = {
     guardian: string | null
     age: number | null
     mobile: string
+    photo?: string | null
     category: string
     special: string | null
     pld: boolean

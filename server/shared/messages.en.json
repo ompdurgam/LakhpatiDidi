@@ -251,5 +251,7 @@
   "भविष्य की तिथि दर्ज नहीं की जा सकती": "A future date cannot be recorded",
   "तिथि {{step}} ({{date}}) से पहले नहीं हो सकती": "The date cannot be before {{step}} ({{date}})",
   "आवेदन प्राप्ति": "the application was received",
-  "स्वीकृति": "sanction"
+  "स्वीकृति": "sanction",
+  "फोटो का आकार बहुत बड़ा है": "Photo size is too large",
+  "अमान्य फोटो प्रारूप": "Invalid photo format"
 }

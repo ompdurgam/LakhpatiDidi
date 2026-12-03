@@ -12,6 +12,8 @@ export type LocalDraft = {
   incomeEntries: IncomeEntry[]
   step: number
   livelihoods: string[]
+  photo?: string
+  photoAt?: string
   savedAt: string
 }
 

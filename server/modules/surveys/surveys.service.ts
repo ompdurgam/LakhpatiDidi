@@ -46,7 +46,7 @@ async function nextHouseholdCode(db: PoolConnection, villageId: number) {
 export async function submitSurvey(body: unknown, user: SessionUser) {
   const surveyorId = user.id
   const area = await areaOf(user)
-  const { householdCode, responses, incomeEntries, sections, consentMethod } = parse(
+  const { householdCode, responses, incomeEntries, sections, consentMethod, photo } = parse(
     surveyBody,
     body,
   )
@@ -118,13 +118,14 @@ export async function submitSurvey(body: unknown, user: SessionUser) {
       hhCode = existing.hh_code
       await exec(
         `UPDATE tbl_households SET didi_name = ?, guardian_name = ?, age = ?, village_id = ?,
-           mobile = COALESCE(?, mobile), shg_id = COALESCE(?, shg_id),
+           mobile = COALESCE(?, mobile), didi_photo = COALESCE(?, didi_photo), shg_id = COALESCE(?, shg_id),
            social_category = COALESCE(?, social_category), current_annual_income = ?,
            active_income_sources = ?, lifecycle_status = ?, surveyed_by = ?, surveyed_at = NOW()
          WHERE id = ?`,
         [
           ...common,
           mobile,
+          photo ?? null,
           shg?.id ?? null,
           category ?? null,
           income,
@@ -138,13 +139,14 @@ export async function submitSurvey(body: unknown, user: SessionUser) {
     } else {
       hhCode = await nextHouseholdCode(db, village.id)
       const insert = await exec(
-        `INSERT INTO tbl_households (hh_code, didi_name, guardian_name, age, village_id, mobile, shg_id,
+        `INSERT INTO tbl_households (hh_code, didi_name, guardian_name, age, village_id, mobile, didi_photo, shg_id,
            social_category, current_annual_income, active_income_sources, lifecycle_status, surveyed_by, surveyed_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
         [
           hhCode,
           ...common,
           mobile,
+          photo ?? null,
           shg?.id ?? null,
           category,
           income,
@@ -168,9 +170,9 @@ export async function submitSurvey(body: unknown, user: SessionUser) {
     }
 
     const survey = await exec(
-      `INSERT INTO tbl_surveys (household_id, surveyor_id, status, enabled_sections, responses, consent_method, submitted_at)
-       VALUES (?, ?, 'submitted', ?, ?, ?, NOW())`,
-      [householdId, surveyorId, sections, JSON.stringify(responses), consentMethod],
+      `INSERT INTO tbl_surveys (household_id, surveyor_id, status, enabled_sections, responses, consent_method, didi_photo, submitted_at)
+       VALUES (?, ?, 'submitted', ?, ?, ?, ?, NOW())`,
+      [householdId, surveyorId, sections, JSON.stringify(responses), consentMethod, photo ?? null],
       db,
     )
     await saveSurveyDetails(

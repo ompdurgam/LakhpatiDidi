@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { incomeEntry, normalizeQuarters } from "./surveys.schemas.ts"
+import { incomeEntry, normalizeQuarters, surveyBody } from "./surveys.schemas.ts"
 
 describe("survey income quarters", () => {
   it("keeps valid Q1–Q4 codes in calendar order without duplicates", () => {
@@ -20,5 +20,19 @@ describe("survey income quarters", () => {
       cost: 10000,
     })
     expect(parsed.months).toEqual(["Q1", "Q3"])
+  })
+})
+
+describe("survey photo validation", () => {
+  it("accepts a valid base64 image data URL and omits empty values", () => {
+    const sample = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ=="
+    expect(surveyBody.parse({ photo: sample }).photo).toBe(sample)
+    expect(surveyBody.parse({ photo: "" }).photo).toBeUndefined()
+    expect(surveyBody.parse({ photo: null }).photo).toBeUndefined()
+  })
+
+  it("rejects non-image photo payloads", () => {
+    expect(() => surveyBody.parse({ photo: "not-an-image" })).toThrow()
+    expect(() => surveyBody.parse({ photo: "data:text/plain;base64,SGVsbG8=" })).toThrow()
   })
 })

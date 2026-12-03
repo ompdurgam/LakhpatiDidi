@@ -32,6 +32,7 @@ export type SurveyHousehold = {
   guardian: string | null
   age: number | null
   mobile: string | null
+  photo?: string | null
   category: string
   surveyed: boolean
   district: string

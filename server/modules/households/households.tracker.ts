@@ -73,6 +73,7 @@ export async function getTracker(code: string) {
       code: h.hh_code as string,
       name: localized(h, "didi_name"),
       initials: initials(h.didi_name_en, h.didi_name),
+      photo: (h.didi_photo as string | null) ?? null,
       village: localized(h, "village_name"),
       income: Number(h.current_annual_income),
       surveyed: Boolean(h.surveyed_at),

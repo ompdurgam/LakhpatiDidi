@@ -8,6 +8,7 @@ export type Tracker = {
     code: string
     name: string
     initials: string
+    photo?: string | null
     village: string
     income: number
     surveyed: boolean

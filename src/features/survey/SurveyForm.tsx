@@ -74,6 +74,10 @@ function SurveyFormBody({
     ...(household ? prefillDraft(household) : {}),
     ...(local?.responses ?? {}),
   }))
+  const [photo, setPhoto] = useState<string>(() => local?.photo ?? household?.photo ?? "")
+  const [photoAt, setPhotoAt] = useState<string>(
+    () => local?.photoAt ?? (household?.photo ? tr("पहले से सहेजा गया") : ""),
+  )
   const refreshData = useRefreshData()
   const refreshList = useRefreshSurveyList()
   const submitSurvey = async (consentMethod: string) => {
@@ -84,6 +88,7 @@ function SurveyFormBody({
       incomeEntries,
       sections: sections.map((name) => name.trim().charAt(0)),
       consentMethod,
+      ...(photo ? { photo } : {}),
     }
     try {
       const result = await api<SurveyResult>("/surveys", { body })
@@ -133,8 +138,8 @@ function SurveyFormBody({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the form opens
   }, [])
   // Save the survey on the phone every few seconds while it is being filled.
-  const latest = useRef({ incomeEntries, step, selectedLivelihoods })
-  latest.current = { incomeEntries, step, selectedLivelihoods }
+  const latest = useRef({ incomeEntries, step, selectedLivelihoods, photo, photoAt })
+  latest.current = { incomeEntries, step, selectedLivelihoods, photo, photoAt }
   const done = Boolean(submitted) || queued
   useEffect(() => {
     if (done) return
@@ -144,6 +149,8 @@ function SurveyFormBody({
         incomeEntries: latest.current.incomeEntries,
         step: latest.current.step,
         livelihoods: latest.current.selectedLivelihoods,
+        photo: latest.current.photo || undefined,
+        photoAt: latest.current.photoAt || undefined,
         savedAt: new Date().toISOString(),
       })
     const timer = window.setInterval(save, 3000)
@@ -327,6 +334,12 @@ function SurveyFormBody({
             isApplicable={isApplicable}
             setStep={setStep}
             incomeEntries={incomeEntries}
+            photo={photo}
+            photoAt={photoAt}
+            onPhotoChange={(nextPhoto, nextAt) => {
+              setPhoto(nextPhoto)
+              setPhotoAt(nextAt)
+            }}
             onSubmit={submitSurvey}
           />
         )}
