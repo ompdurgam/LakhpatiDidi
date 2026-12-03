@@ -428,29 +428,47 @@
   align-items: center;
   justify-content: space-between;
 }
-.consent-method > span {
+.consent-method > span:first-child {
   color: #5f6d63;
   font-size: calc(12px * var(--font-scale));
-}
-.consent-method > div {
-  padding: 2px;
-  border-radius: 6px;
-  background: #edf0ed;
-}
-.consent-method button {
-  height: 25px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: #778179;
-  padding: 0 8px;
-  font-size: calc(11.5px * var(--font-scale));
-}
-.consent-method button.active {
-  background: white;
-  color: var(--ld-green-600);
-  box-shadow: 0 1px 4px rgba(36, 60, 44, 0.1);
   font-weight: 600;
+}
+.consent-otp-row {
+  margin-top: 7px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+}
+.consent-otp-row input {
+  width: 100%;
+  height: 34px;
+  border: 1px solid #d2ddd4;
+  border-radius: 6px;
+  padding: 0 9px;
+  outline: 0;
+  color: #315f41;
+  font: 500 calc(13px * var(--font-scale)) Inter;
+}
+.consent-otp-row button {
+  height: 34px;
+  border: 1px solid #8ab096;
+  border-radius: 6px;
+  background: #edf6ef;
+  color: #24633e;
+  padding: 0 11px;
+  font-size: calc(12px * var(--font-scale));
+  font-weight: 600;
+  white-space: nowrap;
+}
+.consent-otp-row button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.consent-dev-otp {
+  display: block;
+  margin-top: 6px;
+  color: #6b7a70;
+  font-size: calc(11.5px * var(--font-scale));
 }
 .otp-note {
   margin: 9px 0 6px;
@@ -479,40 +497,6 @@
   color: #2f6d48;
   padding: 0;
   font-size: calc(11.5px * var(--font-scale));
-}
-.thumb-capture {
-  width: 100%;
-  margin-top: 9px;
-  padding: 8px;
-  border: 1px dashed #d3b266;
-  border-radius: 7px;
-  background: #fff8e8;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  text-align: left;
-}
-.thumb-mark {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: #f1dfb5;
-  color: #8d641c;
-  display: grid;
-  place-items: center;
-  font-size: calc(14px * var(--font-scale));
-  font-weight: 700;
-}
-.thumb-capture strong,
-.thumb-capture small {
-  display: block;
-}
-.thumb-capture strong {
-  font-size: calc(12px * var(--font-scale));
-}
-.thumb-capture small {
-  font-size: calc(11px * var(--font-scale));
-  color: #897b5e;
 }
 .surveyor-declaration {
   margin-top: 9px;

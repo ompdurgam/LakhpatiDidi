@@ -3,14 +3,15 @@ import { z } from "zod"
 
 import { currentUser } from "../../middleware/auth.ts"
 import { notFound } from "../../shared/errors.ts"
-import { formatDate, nowIst } from "../../shared/format.ts"
+import { formatDate, maskMobile, nowIst } from "../../shared/format.ts"
 import { msg } from "../../shared/i18n.ts"
+import { checkOtp, consumeOtp, issueOtp } from "../../shared/otp.ts"
 import { parse } from "../../shared/validation.ts"
 import { audit } from "../audit/audit.service.ts"
 import { invalidateVillageStats } from "../monitoring/monitoring.area.ts"
 import { askAboutBestScheme } from "../recommendations/suggestions.ts"
 import { householdForSurvey, listForSurvey } from "./surveyList.ts"
-import { householdCode } from "./surveys.schemas.ts"
+import { consentOtpBody, consentVerifyBody, householdCode } from "./surveys.schemas.ts"
 import { submitSurvey } from "./surveys.service.ts"
 import { getVillageProfile, listVillages, saveVillageProfile } from "./villageProfile.ts"
 
@@ -35,6 +36,20 @@ surveysRouter.get("/households/:code", async (req, res) => {
   const household = await householdForSurvey(currentUser(res), code)
   if (!household) throw notFound(msg("परिवार नहीं मिला"))
   res.json(household)
+})
+
+/** Sends a 6-digit consent OTP to the Didi's mobile number. */
+surveysRouter.post("/consent/otp", async (req, res) => {
+  const { mobile: phone } = parse(consentOtpBody, req.body)
+  res.json(await issueOtp(phone))
+})
+
+/** Verifies the Didi's consent OTP before survey submission. */
+surveysRouter.post("/consent/verify", async (req, res) => {
+  const { mobile: phone, otp } = parse(consentVerifyBody, req.body)
+  const requestId = await checkOtp(phone, otp)
+  await consumeOtp(requestId)
+  res.json({ verified: true, maskedMobile: maskMobile(phone) })
 })
 
 surveysRouter.post("/", async (req, res) => {

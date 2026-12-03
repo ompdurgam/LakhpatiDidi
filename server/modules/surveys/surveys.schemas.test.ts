@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest"
 
-import { incomeEntry, normalizeQuarters, surveyBody } from "./surveys.schemas.ts"
+import {
+  consentOtpBody,
+  consentVerifyBody,
+  incomeEntry,
+  normalizeQuarters,
+  surveyBody,
+} from "./surveys.schemas.ts"
 
 describe("survey income quarters", () => {
   it("keeps valid Q1–Q4 codes in calendar order without duplicates", () => {
@@ -34,5 +40,20 @@ describe("survey photo validation", () => {
   it("rejects non-image photo payloads", () => {
     expect(() => surveyBody.parse({ photo: "not-an-image" })).toThrow()
     expect(() => surveyBody.parse({ photo: "data:text/plain;base64,SGVsbG8=" })).toThrow()
+  })
+})
+
+describe("survey consent OTP schemas", () => {
+  it("validates a 10-digit Indian mobile and 6-digit OTP", () => {
+    expect(consentOtpBody.parse({ mobile: "9876543210" })).toEqual({ mobile: "9876543210" })
+    expect(consentVerifyBody.parse({ mobile: "9876543210", otp: "123456" })).toEqual({
+      mobile: "9876543210",
+      otp: "123456",
+    })
+  })
+
+  it("rejects invalid mobile or non-6-digit OTP", () => {
+    expect(() => consentOtpBody.parse({ mobile: "12345" })).toThrow()
+    expect(() => consentVerifyBody.parse({ mobile: "9876543210", otp: "123" })).toThrow()
   })
 })

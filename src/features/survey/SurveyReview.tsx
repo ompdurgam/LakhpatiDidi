@@ -1,5 +1,6 @@
 import { type ChangeEvent, useContext, useEffect, useRef, useState } from "react"
 
+import { api } from "@/api/client"
 import { SurveyDraftContext } from "@/components/ui/draft"
 import { Icon } from "@/components/ui/Icon"
 import type { IncomeEntry } from "@/features/survey/types"
@@ -47,8 +48,17 @@ export function SurveyReview({
   const fileInputRef = useRef<HTMLInputElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
-  const [method, setMethod] = useState("OTP")
+  const otpRefs = useRef<(HTMLInputElement | null)[]>([])
+  const draft = useContext(SurveyDraftContext)
+  const [mobile, setMobile] = useState(() => (draft?.["मोबाइल (10 अंक)"] ?? "").replace(/\D/g, ""))
   const [otp, setOtp] = useState(["", "", "", "", "", ""])
+  const [otpSent, setOtpSent] = useState(false)
+  const [maskedMobile, setMaskedMobile] = useState("")
+  const [devOtp, setDevOtp] = useState("")
+  const [otpBusy, setOtpBusy] = useState(false)
+  const [otpVerified, setOtpVerified] = useState(false)
+  const [otpError, setOtpError] = useState("")
+  const [timer, setTimer] = useState(0)
   const photo = controlledPhoto ?? localPhoto
   const photoAt = controlledPhotoAt ?? localPhotoAt
   const savePhoto = (nextPhoto: string) => {
@@ -70,6 +80,11 @@ export function SurveyReview({
     videoRef.current.srcObject = streamRef.current
   }, [cameraOpen])
   useEffect(() => () => streamRef.current?.getTracks().forEach((track) => track.stop()), [])
+  useEffect(() => {
+    if (!otpSent || timer <= 0) return
+    const id = window.setInterval(() => setTimer((v) => Math.max(0, v - 1)), 1000)
+    return () => window.clearInterval(id)
+  }, [otpSent, timer])
   const openCapture = async () => {
     setPhotoError("")
     const canStream =
@@ -118,7 +133,6 @@ export function SurveyReview({
     year: "numeric",
   })
   const [declaration, setDeclaration] = useState(false)
-  const draft = useContext(SurveyDraftContext)
   const net = incomeEntries.reduce((sum, entry) => sum + entry.gross - entry.cost, 0)
   const applicableSections = sections
     .map((name, index) => ({ name, index }))
@@ -133,8 +147,84 @@ export function SurveyReview({
     .map(([index]) => ({ index: Number(index), section: sections[Number(index)] }))
   const activeSources = incomeEntries.filter((e) => e.gross - e.cost > 0).length
   const meter = lakhpatiMeterMetrics(net)
-  const updateOtp = (index: number, value: string) =>
-    setOtp(otp.map((digit, digitIndex) => (digitIndex === index ? value.slice(-1) : digit)))
+  const updateMobile = (value: string) => {
+    const clean = value.replace(/\D/g, "").slice(0, 10)
+    setMobile(clean)
+    if (draft) draft["मोबाइल (10 अंक)"] = clean
+    setOtpSent(false)
+    setOtpVerified(false)
+    setOtp(["", "", "", "", "", ""])
+    setDevOtp("")
+    setOtpError("")
+  }
+  const sendConsentOtp = async () => {
+    if (!/^[6-9]\d{9}$/.test(mobile)) {
+      setOtpError(tr("10 अंकों का मान्य मोबाइल नंबर दर्ज करें"))
+      return
+    }
+    setOtpBusy(true)
+    setOtpError("")
+    try {
+      const res = await api<{ maskedMobile: string; devOtp?: string }>("/surveys/consent/otp", {
+        body: { mobile },
+      })
+      setMaskedMobile(res.maskedMobile)
+      setDevOtp(res.devOtp ?? "")
+      setOtp(["", "", "", "", "", ""])
+      setOtpVerified(false)
+      setOtpSent(true)
+      setTimer(30)
+      window.setTimeout(() => otpRefs.current[0]?.focus(), 50)
+    } catch (e) {
+      setOtpError((e as Error).message)
+    } finally {
+      setOtpBusy(false)
+    }
+  }
+  const verifyConsentOtp = async (digits: string[]) => {
+    if (!digits.every(Boolean) || otpBusy) return
+    setOtpBusy(true)
+    setOtpError("")
+    try {
+      await api<{ verified: boolean }>("/surveys/consent/verify", {
+        body: { mobile, otp: digits.join("") },
+      })
+      setOtpVerified(true)
+    } catch (e) {
+      setOtpVerified(false)
+      setOtpError((e as Error).message)
+      setOtp(["", "", "", "", "", ""])
+      window.setTimeout(() => otpRefs.current[0]?.focus(), 50)
+    } finally {
+      setOtpBusy(false)
+    }
+  }
+  const updateOtp = (index: number, value: string) => {
+    const clean = value.replace(/\D/g, "").slice(-1)
+    const next = otp.map((digit, digitIndex) => (digitIndex === index ? clean : digit))
+    setOtp(next)
+    setOtpError("")
+    setOtpVerified(false)
+    if (clean && index < 5) otpRefs.current[index + 1]?.focus()
+    if (otpSent && next.every(Boolean)) void verifyConsentOtp(next)
+  }
+  const otpKeyDown = (index: number, key: string) => {
+    if (key === "Backspace" && !otp[index] && index > 0) {
+      setOtp(otp.map((digit, i) => (i === index - 1 ? "" : digit)))
+      setOtpError("")
+      otpRefs.current[index - 1]?.focus()
+    } else if (key === "ArrowLeft") otpRefs.current[index - 1]?.focus()
+    else if (key === "ArrowRight") otpRefs.current[index + 1]?.focus()
+  }
+  const pasteOtp = (text: string) => {
+    const digits = text.replace(/\D/g, "").slice(0, 6)
+    if (!digits) return
+    const next = ["", "", "", "", "", ""].map((_, i) => digits[i] ?? "")
+    setOtp(next)
+    setOtpError("")
+    otpRefs.current[Math.min(digits.length, 5)]?.focus()
+    if (otpSent && next.every(Boolean)) void verifyConsentOtp(next)
+  }
   return (
     <div className="review-upgraded">
       <div className="review-intro">
@@ -283,42 +373,74 @@ export function SurveyReview({
           </p>
         )}
         <div className="consent-method">
-          <span>{tr("अंगूठा / OTP से सहमति")}</span>
-          <div>
-            <button
-              className={method === "अंगूठा" ? "active" : ""}
-              onClick={() => setMethod("अंगूठा")}
-            >
-              {tr("अंगूठा")}
-            </button>
-            <button className={method === "OTP" ? "active" : ""} onClick={() => setMethod("OTP")}>
-              OTP
-            </button>
-          </div>
+          <span>{tr("OTP से सहमति")}</span>
+          {otpVerified && (
+            <span className="status green">
+              <Icon name="check" size={13} /> {tr("OTP सत्यापित")}
+            </span>
+          )}
         </div>
-        {method === "OTP" ? (
+        <div className="consent-otp-row">
+          <input
+            type="tel"
+            inputMode="numeric"
+            maxLength={10}
+            value={mobile}
+            disabled={otpBusy}
+            placeholder={tr("10 अंकों का मोबाइल")}
+            aria-label={tr("मोबाइल (10 अंक)")}
+            onChange={(event) => updateMobile(event.target.value)}
+          />
+          <button
+            type="button"
+            disabled={otpBusy || (otpSent && timer > 0)}
+            onClick={() => void sendConsentOtp()}
+          >
+            {otpSent
+              ? timer > 0
+                ? tr("{{n}} सेकंड में पुनः भेजें", { n: timer })
+                : tr("OTP दोबारा भेजें")
+              : tr("OTP भेजें")}
+          </button>
+        </div>
+        {otpSent && (
           <>
-            <p className="otp-note">{tr("दीदी से प्राप्त 6-अंकीय OTP दर्ज करें")}</p>
+            <p className="otp-note">
+              {tr("{{mobile}} पर भेजा गया 6-अंकीय OTP दर्ज करें", { mobile: maskedMobile })}
+            </p>
             <div className="otp-boxes">
               {otp.map((digit, index) => (
                 <input
                   key={index}
+                  ref={(el) => {
+                    otpRefs.current[index] = el
+                  }}
                   inputMode="numeric"
                   maxLength={1}
                   value={digit}
+                  disabled={otpBusy || otpVerified}
+                  aria-label={tr("OTP अंक {{n}}", { n: index + 1 })}
                   onChange={(event) => updateOtp(index, event.target.value)}
+                  onKeyDown={(event) => otpKeyDown(index, event.key)}
+                  onPaste={(event) => {
+                    event.preventDefault()
+                    pasteOtp(event.clipboardData.getData("text"))
+                  }}
+                  onFocus={(event) => event.target.select()}
                 />
               ))}
             </div>
+            {devOtp && (
+              <small className="consent-dev-otp">
+                {tr("डेमो OTP:")} <b>{devOtp}</b>
+              </small>
+            )}
           </>
-        ) : (
-          <button className="thumb-capture">
-            <span className="thumb-mark">{tr("अं")}</span>
-            <div>
-              <strong>{tr("अंगूठे का निशान लें")}</strong>
-              <small>{tr("बायोमेट्रिक डिवाइस जोड़ें")}</small>
-            </div>
-          </button>
+        )}
+        {otpError && (
+          <p className="form-error" role="alert">
+            {otpError}
+          </p>
         )}
       </section>
       <label className="surveyor-declaration">
@@ -336,15 +458,15 @@ export function SurveyReview({
       </label>
       <button
         className="submit-survey-final"
-        disabled={!declaration || !photo || otp.some((digit) => !digit)}
+        disabled={!declaration || !photo || !otpVerified}
         onClick={() => {
           // The consent record goes with the answers.
           if (draft) {
             draft["दीदी फोटो"] = photoAt
-            draft["सहमति"] = method === "OTP" ? "OTP" : "अंगूठा"
+            draft["सहमति"] = "OTP"
             draft["सर्वेयर घोषणा"] = "हाँ"
           }
-          onSubmit(method === "OTP" ? "OTP" : "thumb")
+          onSubmit("OTP")
         }}
       >
         <Icon name="check" size={17} /> {tr("सर्वे जमा करें")}

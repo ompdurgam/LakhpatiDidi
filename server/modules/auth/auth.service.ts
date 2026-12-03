@@ -3,12 +3,11 @@ import crypto from "node:crypto"
 import { config } from "../../config.ts"
 import { exec, one, transaction } from "../../db/pool.ts"
 import { HttpError } from "../../shared/errors.ts"
-import { initials, maskMobile, sha256 } from "../../shared/format.ts"
+import { initials, sha256 } from "../../shared/format.ts"
 import { msg } from "../../shared/i18n.ts"
+import { checkOtp, consumeOtp, issueOtp } from "../../shared/otp.ts"
 import type { Role, Row, SessionUser } from "../../shared/types.ts"
 import { assignmentsOf, rolesOf } from "./assignments.ts"
-
-const otpHash = (mobile: string, otp: string) => sha256(`${mobile}:${otp}`)
 
 /** The district / block a user works in (LGD codes and names in both languages). */
 export type UserScope = {
@@ -118,48 +117,12 @@ export async function requestOtp(mobile: string) {
   if (!user) throw new HttpError(404, msg("यह मोबाइल नंबर पंजीकृत नहीं है"))
   if (user.status === "locked")
     throw new HttpError(403, msg("यह खाता लॉक है। एडमिन से संपर्क करें।"))
-
-  const recent = await one<Row>(
-    "SELECT COUNT(*) AS n FROM tbl_otp_requests WHERE mobile = ? AND created_at > NOW() - INTERVAL 15 MINUTE",
-    [mobile],
-  )
-  if ((recent?.n ?? 0) >= config.otpRequestsPer15Min)
-    throw new HttpError(429, msg("बहुत अधिक प्रयास। 15 मिनट बाद पुनः प्रयास करें।"))
-
-  const otp = String(crypto.randomInt(100000, 1000000))
-  await exec(
-    "INSERT INTO tbl_otp_requests (mobile, otp_hash, expires_at) VALUES (?, ?, NOW() + INTERVAL ? MINUTE)",
-    [mobile, otpHash(mobile, otp), config.otpTtlMinutes],
-  )
-  // Production: send `otp` through the SMS gateway here.
-  return {
-    maskedMobile: maskMobile(mobile),
-    expiresIn: config.otpTtlMinutes * 60,
-    devOtp: config.otpDevMode ? otp : undefined,
-  }
+  return issueOtp(mobile)
 }
 
 /** Checks the latest OTP; on success creates a session and returns its token. */
 export async function verifyOtp(mobile: string, otp: string, role?: string) {
-  const request = await one<Row>(
-    `SELECT id, otp_hash, attempts FROM tbl_otp_requests
-     WHERE mobile = ? AND consumed_at IS NULL AND expires_at > NOW()
-     ORDER BY id DESC LIMIT 1`,
-    [mobile],
-  )
-  if (!request) throw new HttpError(400, msg("OTP की समय-सीमा समाप्त। नया OTP भेजें।"))
-  if (request.attempts >= config.otpMaxAttempts)
-    throw new HttpError(429, msg("बहुत अधिक गलत प्रयास। नया OTP भेजें।"))
-
-  const matches = crypto.timingSafeEqual(
-    Buffer.from(request.otp_hash, "hex"),
-    Buffer.from(otpHash(mobile, otp), "hex"),
-  )
-  if (!matches) {
-    await exec("UPDATE tbl_otp_requests SET attempts = attempts + 1 WHERE id = ?", [request.id])
-    const left = config.otpMaxAttempts - request.attempts - 1
-    throw new HttpError(401, msg("गलत OTP। {{left}} प्रयास शेष।", { left }))
-  }
+  const requestId = await checkOtp(mobile, otp)
 
   const user = await one<Row>(
     "SELECT id, name, role, designation, mobile, status FROM master_users WHERE mobile = ?",
@@ -170,7 +133,7 @@ export async function verifyOtp(mobile: string, otp: string, role?: string) {
 
   const token = crypto.randomBytes(32).toString("hex")
   await transaction(async (conn) => {
-    await exec("UPDATE tbl_otp_requests SET consumed_at = NOW() WHERE id = ?", [request.id], conn)
+    await consumeOtp(requestId, conn)
     await exec(
       "INSERT INTO tbl_user_sessions (user_id, role, token_hash, expires_at) VALUES (?, ?, ?, NOW() + INTERVAL ? HOUR)",
       [user.id, active, sha256(token), config.sessionHours],

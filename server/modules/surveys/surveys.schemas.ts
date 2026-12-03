@@ -73,8 +73,18 @@ export const surveyBody = z.object({
     .array(z.string())
     .catch([])
     .transform((s) => (s.length ? s.join("").slice(0, 30) : "ABCDEFGHIJK")),
-  consentMethod: z.enum(["OTP", "thumb", "sign"]).catch("OTP"),
+  consentMethod: z.enum(["OTP"]).catch("OTP"),
   photo: z.preprocess((v) => (v === "" || v === null ? undefined : v), didiPhoto.optional()),
+})
+
+export const consentOtpBody = z.object({ mobile })
+
+export const consentVerifyBody = z.object({
+  mobile,
+  otp: z
+    .string()
+    .trim()
+    .regex(/^[0-9]{6}$/, { error: () => msg("6-अंकीय OTP दर्ज करें") }),
 })
 
 /** Household fields extracted from the free-form responses. */
