@@ -16,8 +16,8 @@ const STORAGE_KEY = "ld.lang"
 export const LANGUAGE_NAMES: Record<Language, string> = { hi: "हिन्दी", en: "English" }
 
 const TITLES: Record<Language, string> = {
-  hi: "स्वावलंबी दीदी – लखपति अभिसरण पोर्टल",
-  en: "Swavalambi Didi – Lakhpati Convergence Portal",
+  hi: "लखपति दीदी – लखपति अभिसरण पोर्टल",
+  en: "Lakhpati Didi – Lakhpati Convergence Portal",
 }
 
 export const resources = {
