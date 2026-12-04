@@ -23,7 +23,6 @@ export function Sidebar() {
   const signOut = useSession((s) => s.signOut)
   const menuOpen = useUi((s) => s.menuOpen)
   const setMenuOpen = useUi((s) => s.setMenuOpen)
-  const notify = useUi((s) => s.notify)
   const dept = useMatch("/dept/:deptCode/*")?.params.deptCode
   const { data: applications = [] } = useApplications()
   const openCount = applications.filter((a) => OPEN.includes(a.statusCode)).length
@@ -81,12 +80,6 @@ export function Sidebar() {
           </>
         )}
       </nav>
-      <div className="help-card">
-        <div className="help-icon">?</div>
-        <strong>{t("help.title")}</strong>
-        <span>{t("help.line")}</span>
-        <button onClick={() => notify(t("help.sent"))}>{t("help.button")}</button>
-      </div>
       <button className="profile" onClick={signOut} title={t("profile.logout")}>
         <div className="avatar">{user?.initials}</div>
         <div>
