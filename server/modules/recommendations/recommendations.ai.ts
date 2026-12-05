@@ -2,7 +2,7 @@ import { query } from "../../db/pool.ts"
 import { type AiProvider, aiReplyLang, generateAiJson } from "../../shared/ai.ts"
 import { notFound } from "../../shared/errors.ts"
 import { msg, requestLang } from "../../shared/i18n.ts"
-import type { Row } from "../../shared/types.ts"
+import type { Row, SessionUser } from "../../shared/types.ts"
 import { recommendationsForDidi } from "./recommendations.service.ts"
 
 export type AiSchemeAdvice = {
@@ -60,8 +60,8 @@ function deterministicFallback(
 }
 
 /** Generates explainable multi-scheme stacking advice and a CRP pitch using the Admin-chosen LLM. */
-export async function aiAdviceForDidi(code: string): Promise<AiSchemeAdvice> {
-  const data = await recommendationsForDidi(code)
+export async function aiAdviceForDidi(code: string, user?: SessionUser): Promise<AiSchemeAdvice> {
+  const data = await recommendationsForDidi(code, user)
   if (!data) throw notFound(msg("परिवार नहीं मिला"))
 
   const quarters = await query<Row>(
@@ -73,8 +73,6 @@ export async function aiAdviceForDidi(code: string): Promise<AiSchemeAdvice> {
   )
 
   const anonymized = {
-    householdCode: data.household.code,
-    blockOrVillage: data.household.village,
     category: data.household.category,
     specialStatus: data.household.special,
     annualNetIncomeInr: data.household.income,

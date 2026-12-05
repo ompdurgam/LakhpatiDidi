@@ -1,5 +1,5 @@
 import type { ApplicationDetail } from "@/api/types"
-import { Icon } from "@/components/ui/Icon"
+import { Modal } from "@/components/ui/Modal"
 import { useTr } from "@/i18n/tr"
 
 import { ApplicationDocument } from "./ApplicationDocument"
@@ -18,23 +18,17 @@ export function ApplicationPdfModal({
 }) {
   const tr = useTr()
   return (
-    <>
-      <div className="application-pdf-scrim" onClick={onClose} />
-      <div className="application-pdf-modal" role="dialog" aria-modal="true">
-        <div className="consent-modal-head">
-          <div>
-            <span>{tr("आवेदन पत्र")}</span>
-            <h3>{item.id}</h3>
-          </div>
-          <button onClick={onClose} aria-label={tr("बंद करें")}>
-            <Icon name="close" size={17} />
-          </button>
-        </div>
-        <div className="document-preview">
-          <ApplicationDocument item={item} />
-        </div>
-        <DocumentActions code={item.id} />
+    <Modal
+      eyebrow={tr("आवेदन पत्र")}
+      title={item.id}
+      onClose={onClose}
+      className="application-pdf-modal"
+      scrimClassName="application-pdf-scrim"
+    >
+      <div className="document-preview">
+        <ApplicationDocument item={item} />
       </div>
-    </>
+      <DocumentActions code={item.id} />
+    </Modal>
   )
 }

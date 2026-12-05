@@ -1,5 +1,6 @@
 // Month-by-month activity in an area, for the growth charts on a district profile.
 import { query } from "../../db/pool.ts"
+import { istNowDate } from "../../shared/format.ts"
 import type { Row } from "../../shared/types.ts"
 import type { Area } from "./monitoring.area.ts"
 
@@ -24,11 +25,13 @@ export type TrendPoint = {
   avgMonthlyIncome: number
 }
 
-/** "YYYY-MM" for the last `months` months, oldest first, ending with the current one. */
-export function monthKeys(months: number, today = new Date()) {
+/** "YYYY-MM" for the last `months` months, oldest first, ending with the current IST month. */
+export function monthKeys(months: number, today?: Date) {
+  const baseYear = today ? today.getFullYear() : istNowDate().getUTCFullYear()
+  const baseMonth = today ? today.getMonth() : istNowDate().getUTCMonth()
   const keys: string[] = []
   for (let i = months - 1; i >= 0; i--) {
-    const d = new Date(Date.UTC(today.getFullYear(), today.getMonth() - i, 1))
+    const d = new Date(Date.UTC(baseYear, baseMonth - i, 1))
     keys.push(d.toISOString().slice(0, 7))
   }
   return keys

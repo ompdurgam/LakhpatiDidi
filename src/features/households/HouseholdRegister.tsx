@@ -1,7 +1,8 @@
-import { useState } from "react"
+import { useMemo, useState } from "react"
 
 import { api } from "@/api/client"
-import { useData } from "@/api/hooks"
+import { useHouseholds, useMeta } from "@/api/hooks"
+import { Drawer } from "@/components/ui/Drawer"
 import { Icon } from "@/components/ui/Icon"
 import { FilterSelect } from "@/components/ui/Select"
 import { HouseholdTracker } from "@/features/households/HouseholdTracker"
@@ -12,8 +13,8 @@ import { useTr } from "@/i18n/tr"
 import { downloadHouseholdsCsv } from "./householdCsv"
 import { PldDownload } from "./PldDownload"
 
-/** The API sends at most this many rows (most recent codes first). */
-const REGISTER_LIMIT = 5000
+const REGISTER_LIMIT = 500
+const PAGE_STEP = 100
 
 export function HouseholdRegister({ onNotify }: { onNotify: (message: string) => void }) {
   const tr = useTr()
@@ -27,35 +28,46 @@ export function HouseholdRegister({ onNotify }: { onNotify: (message: string) =>
   const [category, setCategory] = useState("सभी")
   const [special, setSpecial] = useState("सभी")
   const [singleOnly, setSingleOnly] = useState(false)
-  const { households, meta, loading } = useData()
+  const [renderLimit, setRenderLimit] = useState(PAGE_STEP)
+  const householdsQuery = useHouseholds()
+  const metaQuery = useMeta()
+  const households = useMemo(() => householdsQuery.data ?? [], [householdsQuery.data])
+  const meta = metaQuery.data ?? null
+  const loading = householdsQuery.isPending
   const area = useAreaLabel()
-  const visible = households.filter((row) => {
-    const clfMatch = clf === "सभी" || row.clf === clf
-    const voMatch = vo === "सभी" || row.vo === vo
-    const villageMatch = village === "सभी" || row.village === village
-    const pldMatch = pld === "सभी" || (pld === "हाँ" && row.pld) || (pld === "नहीं" && !row.pld)
-    const incomeMatch =
-      incomeBand === "सभी" ||
-      (incomeBand === "<50K" && row.income < 50000) ||
-      (incomeBand === "50–80K" && row.income >= 50000 && row.income < 80000) ||
-      (incomeBand === "80K–1L" && row.income >= 80000 && row.income < 100000) ||
-      (incomeBand === "1L+" && row.income >= 100000)
-    const categoryMatch = category === "सभी" || row.category === category
-    const specialMatch =
-      special === "सभी" ||
-      (special === "कोई नहीं" && row.special === "—") ||
-      row.special === special
-    return (
-      clfMatch &&
-      voMatch &&
-      villageMatch &&
-      pldMatch &&
-      incomeMatch &&
-      categoryMatch &&
-      specialMatch &&
-      (!singleOnly || row.sources < 2)
-    )
-  })
+  const visible = useMemo(
+    () =>
+      households.filter((row) => {
+        const clfMatch = clf === "सभी" || row.clf === clf
+        const voMatch = vo === "सभी" || row.vo === vo
+        const villageMatch = village === "सभी" || row.village === village
+        const pldMatch = pld === "सभी" || (pld === "हाँ" && row.pld) || (pld === "नहीं" && !row.pld)
+        const incomeMatch =
+          incomeBand === "सभी" ||
+          (incomeBand === "<50K" && row.income < 50000) ||
+          (incomeBand === "50–80K" && row.income >= 50000 && row.income < 80000) ||
+          (incomeBand === "80K–1L" && row.income >= 80000 && row.income < 100000) ||
+          (incomeBand === "1L+" && row.income >= 100000)
+        const categoryMatch = category === "सभी" || row.category === category
+        const specialMatch =
+          special === "सभी" ||
+          (special === "कोई नहीं" && row.special === "—") ||
+          row.special === special
+        return (
+          clfMatch &&
+          voMatch &&
+          villageMatch &&
+          pldMatch &&
+          incomeMatch &&
+          categoryMatch &&
+          specialMatch &&
+          (!singleOnly || row.sources < 2)
+        )
+      }),
+    [households, clf, vo, village, pld, incomeBand, category, special, singleOnly],
+  )
+  const shown = useMemo(() => visible.slice(0, renderLimit), [visible, renderLimit])
+  const selectedSet = useMemo(() => new Set(selected), [selected])
   const toggle = (id: string) =>
     setSelected(selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id])
   const bulk = async (action: "assign_crp" | "export" | "reminder") => {
@@ -167,6 +179,8 @@ export function HouseholdRegister({ onNotify }: { onNotify: (message: string) =>
                 <th>
                   <input
                     type="checkbox"
+                    aria-label={tr("सभी चुनें")}
+                    checked={shown.length > 0 && shown.every((row) => selectedSet.has(row.id))}
                     onChange={(event) =>
                       setSelected(event.target.checked ? visible.map((row) => row.id) : [])
                     }
@@ -185,12 +199,13 @@ export function HouseholdRegister({ onNotify }: { onNotify: (message: string) =>
               </tr>
             </thead>
             <tbody>
-              {visible.map((row) => (
+              {shown.map((row) => (
                 <tr key={row.id} onClick={() => setTracker(row)}>
                   <td onClick={(event) => event.stopPropagation()}>
                     <input
                       type="checkbox"
-                      checked={selected.includes(row.id)}
+                      aria-label={row.id}
+                      checked={selectedSet.has(row.id)}
                       onChange={() => toggle(row.id)}
                     />
                   </td>
@@ -265,24 +280,28 @@ export function HouseholdRegister({ onNotify }: { onNotify: (message: string) =>
           {!visible.length && (
             <div className="empty">{tr("चुने गए फ़िल्टर में कोई परिवार नहीं मिला")}</div>
           )}
+          {visible.length > shown.length && (
+            <div className="list-more">
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setRenderLimit((n) => n + PAGE_STEP)}
+              >
+                {tr("और दिखाएँ")} ({shown.length}/{visible.length})
+              </button>
+            </div>
+          )}
         </div>
       </section>
       {tracker && (
-        <>
-          <div className="drawer-scrim" onClick={() => setTracker(null)} />
-          <aside className="household-tracker-drawer">
-            <div className="drawer-head">
-              <div>
-                <span>{tr("परिवार ट्रैकर")}</span>
-                <h2>{tr(tracker.id)}</h2>
-              </div>
-              <button className="icon-button" onClick={() => setTracker(null)}>
-                <Icon name="close" />
-              </button>
-            </div>
-            <HouseholdTracker desktop household={tracker} />
-          </aside>
-        </>
+        <Drawer
+          eyebrow={tr("परिवार ट्रैकर")}
+          title={tr(tracker.id)}
+          className="household-tracker-drawer"
+          onClose={() => setTracker(null)}
+        >
+          <HouseholdTracker desktop household={tracker} />
+        </Drawer>
       )}
     </>
   )

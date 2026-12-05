@@ -1,7 +1,7 @@
 import { query } from "../../db/pool.ts"
 import { notFound } from "../../shared/errors.ts"
 import { localized, localizedName, msg } from "../../shared/i18n.ts"
-import type { Row } from "../../shared/types.ts"
+import type { Row, SessionUser } from "../../shared/types.ts"
 import { leverage, recommend } from "./engine.ts"
 import { type Household, loadHousehold, loadSurveyed, toProfile } from "./household.ts"
 import { loadSchemes, type SchemeInfo } from "./schemes.ts"
@@ -63,8 +63,8 @@ export function recommendationsFor(
 }
 
 /** The "completed surveys" list: each surveyed Didi with a summary of what fits her. */
-export async function listSurveyed(search: string) {
-  const [households, schemes] = await Promise.all([loadSurveyed(search), loadSchemes()])
+export async function listSurveyed(search: string, user?: SessionUser) {
+  const [households, schemes] = await Promise.all([loadSurveyed(search, 300, user), loadSchemes()])
   const { applied, dpr } = await workFor(households.map((h) => h.id))
   const items = households.map((h) => {
     const recs = recommendationsFor(h, schemes, applied.get(h.id) ?? new Set(), dpr.get(h.id))
@@ -88,8 +88,8 @@ export async function listSurveyed(search: string) {
 }
 
 /** One Didi's personalised recommendations, income impact and open entitlement gaps. */
-export async function recommendationsForDidi(code: string) {
-  const h = await loadHousehold(code)
+export async function recommendationsForDidi(code: string, user?: SessionUser) {
+  const h = await loadHousehold(code, user)
   if (!h) throw notFound(msg("परिवार नहीं मिला"))
   const schemes = await loadSchemes()
   const { applied, dpr } = await workFor([h.id])

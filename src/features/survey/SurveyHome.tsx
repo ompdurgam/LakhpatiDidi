@@ -100,14 +100,6 @@ export function SurveyHome({
         setPage={setPage}
         onOpen={onOpenSurvey}
       />
-      <button className="sync-card">
-        <Icon name="trend" />
-        <div>
-          <strong>{tr("अभी सिंक करें")}</strong>
-          <span>{tr("अंतिम सिंक: आज, 08:34")}</span>
-        </div>
-        <b>4</b>
-      </button>
     </div>
   )
 }

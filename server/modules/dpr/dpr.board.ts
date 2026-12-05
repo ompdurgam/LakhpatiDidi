@@ -1,6 +1,6 @@
 // The DPR tab: how many DPRs are drafted / filled / sent, and which Didi needs which DPR next.
 import { query } from "../../db/pool.ts"
-import type { Row } from "../../shared/types.ts"
+import type { Row, SessionUser } from "../../shared/types.ts"
 import { loadSurveyed } from "../recommendations/household.ts"
 import { recommendationsFor } from "../recommendations/recommendations.service.ts"
 import { loadSchemes } from "../recommendations/schemes.ts"
@@ -10,8 +10,8 @@ export type BoardState = "filled" | "draft" | "todo" | "done"
 /** Order the list: ready-to-send first, then drafts, then DPRs still to start, then finished. */
 const ORDER: Record<BoardState, number> = { filled: 0, draft: 1, todo: 2, done: 3 }
 
-export async function dprBoard(search: string) {
-  const [households, schemes] = await Promise.all([loadSurveyed(search), loadSchemes()])
+export async function dprBoard(search: string, user?: SessionUser) {
+  const [households, schemes] = await Promise.all([loadSurveyed(search, 300, user), loadSchemes()])
   const ids = households.map((h) => h.id)
   const [apps, drafts] = ids.length
     ? await Promise.all([

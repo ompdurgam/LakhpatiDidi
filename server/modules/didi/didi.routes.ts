@@ -2,6 +2,7 @@ import { Router } from "express"
 import { z } from "zod"
 
 import { currentUser } from "../../middleware/auth.ts"
+import { rateLimit } from "../../middleware/rateLimit.ts"
 import { notFound } from "../../shared/errors.ts"
 import { msg } from "../../shared/i18n.ts"
 import { parse } from "../../shared/validation.ts"
@@ -60,8 +61,15 @@ const helpBody = z.object({
     .catch([]),
 })
 
+const aiHelpLimit = rateLimit({
+  windowMs: 15 * 60_000,
+  max: 30,
+  prefix: "didi-ai",
+  keyFn: (_req, res) => String(res.locals.user?.id ?? "anon"),
+})
+
 /** Grounded AI assistant ("Didi Sahayak") using her own profile, schemes, and applications. */
-didiRouter.post("/me/help", async (req, res) => {
+didiRouter.post("/me/help", aiHelpLimit, async (req, res) => {
   const { question, history } = parse(helpBody, req.body)
   res.json(await answerDidiHelp(currentUser(res).mobile, question, history))
 })

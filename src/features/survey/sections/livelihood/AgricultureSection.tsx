@@ -73,7 +73,7 @@ export function AgricultureSection({ baseline }: { baseline: number }) {
       <FormGroup title={tr("फसल विवरण")}>
         <div className="crop-rows">
           {crops.map((crop, index) => (
-            <div className="crop-row" key={`${crop.crop}-${index}`}>
+            <div className="crop-row" key={index}>
               <div className="crop-row-head">
                 <strong>
                   {tr("फसल")} {index + 1}

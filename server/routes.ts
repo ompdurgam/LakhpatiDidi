@@ -24,6 +24,7 @@ import {
   publicNotificationsRouter,
 } from "./modules/notifications/notifications.routes.ts"
 import { recommendationsRouter } from "./modules/recommendations/recommendations.routes.ts"
+import { resolvePhotoPath } from "./modules/surveys/photoStorage.ts"
 import { surveysRouter } from "./modules/surveys/surveys.routes.ts"
 import { usersRouter } from "./modules/users/users.routes.ts"
 import { HttpError } from "./shared/errors.ts"
@@ -40,6 +41,16 @@ export function apiRouter() {
   })
   api.use("/auth", publicAuthRouter)
   api.use("/notifications", publicNotificationsRouter)
+  // Unguessable 128-bit UUID sharded photos so <img> tags cache cleanly without Bearer headers.
+  api.get("/media/:a/:b/:file", (req, res) => {
+    const resolved = resolvePhotoPath(`${req.params.a}/${req.params.b}/${req.params.file}`)
+    if (!resolved) return res.status(404).end()
+    res.setHeader("Content-Type", resolved.mime)
+    res.setHeader("Cache-Control", "public, max-age=31536000, immutable")
+    res.sendFile(resolved.filePath, (err) => {
+      if (err && !res.headersSent) res.status(404).end()
+    })
+  })
 
   // Signed-in
   api.use(requireAuth)
@@ -65,9 +76,9 @@ export function apiRouter() {
   api.use("/users", requireRole("admin"), usersRouter)
   api.use("/ai-settings", requireRole("admin"), aiSettingsRouter)
   api.use("/survey-sections", surveySectionsRouter)
-  api.use("/audit-logs", auditLogsRouter)
+  api.use("/audit-logs", requireRole("admin", "state", "district", "block"), auditLogsRouter)
   api.use("/schemes", schemesRouter)
-  api.use("/officer-mappings", officerMappingsRouter)
+  api.use("/officer-mappings", requireRole("admin", "state", "district", "block"), officerMappingsRouter)
   api.use("/village-profiles", villageProfilesRouter)
   api.use("/broadcasts", broadcastsRouter)
 

@@ -2,6 +2,7 @@ import { Router } from "express"
 import { z } from "zod"
 
 import { bearerToken, currentUser } from "../../middleware/auth.ts"
+import { rateLimit } from "../../middleware/rateLimit.ts"
 import { mobile, parse } from "../../shared/validation.ts"
 import { audit } from "../audit/audit.service.ts"
 import { requestOtp, revokeSession, switchRole, toPublicUser, verifyOtp } from "./auth.service.ts"
@@ -13,15 +14,18 @@ const verifyBody = z.object({
   role: z.string().max(20).optional(),
 })
 
+const otpIssueLimit = rateLimit({ windowMs: 15 * 60_000, max: 30, prefix: "auth-otp" })
+const otpVerifyLimit = rateLimit({ windowMs: 15 * 60_000, max: 60, prefix: "auth-verify" })
+
 /** Public endpoints (no session needed). */
 export const publicAuthRouter = Router()
 
-publicAuthRouter.post("/otp", async (req, res) => {
+publicAuthRouter.post("/otp", otpIssueLimit, async (req, res) => {
   const { mobile } = parse(otpBody, req.body)
   res.json(await requestOtp(mobile))
 })
 
-publicAuthRouter.post("/verify", async (req, res) => {
+publicAuthRouter.post("/verify", otpVerifyLimit, async (req, res) => {
   const { mobile, otp, role } = parse(verifyBody, req.body)
   const { token, user } = await verifyOtp(mobile, otp, role)
   res.locals.user = user

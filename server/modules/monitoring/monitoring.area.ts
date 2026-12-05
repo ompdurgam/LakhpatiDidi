@@ -35,14 +35,17 @@ export async function dashboardAreas(user: SessionUser): Promise<Area[]> {
   const areas = await sessionAreas(user)
   if (!areas.length) throw new HttpError(403, msg("आपके खाते में कोई क्षेत्र नहीं जुड़ा है"))
   if (areas.some((a) => a.level === "state")) return [await findArea("state", "CG")]
-  const out = new Map<string, Area>()
-  for (const a of areas) {
-    const area =
+  const resolved = await Promise.all(
+    areas.map((a) =>
       a.level === "district" || a.level === "block"
-        ? await findAreaById(a.level, a.id!)
-        : await findAreaById("block", await blockOf(a.level as "gram_panchayat" | "village", a.id!))
-    out.set(`${area.level}:${area.id}`, area)
-  }
+        ? findAreaById(a.level, a.id!)
+        : blockOf(a.level as "gram_panchayat" | "village", a.id!).then((bid) =>
+            findAreaById("block", bid),
+          ),
+    ),
+  )
+  const out = new Map<string, Area>()
+  for (const area of resolved) out.set(`${area.level}:${area.id}`, area)
   return [...out.values()]
 }
 
@@ -127,16 +130,32 @@ export type VillageStats = {
 }
 
 const TTL_MS = 2 * 60_000
-let cache: { at: number; rows: Promise<VillageStats[]> } | null = null
+const MIN_REFRESH_GAP_MS = 30_000
+let cached: { at: number; stale: boolean; rows: VillageStats[] } | null = null
+let inflight: Promise<VillageStats[]> | null = null
 
-/** Every village with households, with the figures dashboards add up. */
+function refreshVillageStats(): Promise<VillageStats[]> {
+  if (inflight) return inflight
+  const run = loadVillageStats()
+    .then((rows) => {
+      cached = { at: Date.now(), stale: false, rows }
+      return rows
+    })
+    .finally(() => {
+      if (inflight === run) inflight = null
+    })
+  inflight = run
+  return run
+}
+
+/** Every village with households, with the figures dashboards add up (stale-while-revalidate). */
 export function villageStats(): Promise<VillageStats[]> {
-  if (!cache || Date.now() - cache.at > TTL_MS) {
-    const rows = loadVillageStats()
-    cache = { at: Date.now(), rows }
-    rows.catch(() => (cache = null))
+  if (!cached) return refreshVillageStats()
+  const age = Date.now() - cached.at
+  if (age > TTL_MS || (cached.stale && age > MIN_REFRESH_GAP_MS)) {
+    void refreshVillageStats().catch(() => undefined)
   }
-  return cache.rows
+  return Promise.resolve(cached.rows)
 }
 
 async function loadVillageStats(): Promise<VillageStats[]> {
@@ -177,8 +196,10 @@ async function loadVillageStats(): Promise<VillageStats[]> {
   }))
 }
 
-/** Drops the cached figures (call after a survey changes a household). */
-export const invalidateVillageStats = () => (cache = null)
+/** Marks the cached figures stale without dropping them; refreshes at most once per cooldown. */
+export const invalidateVillageStats = () => {
+  if (cached) cached.stale = true
+}
 
 /** The villages inside an area. */
 export const inArea = (rows: VillageStats[], area: Area) =>

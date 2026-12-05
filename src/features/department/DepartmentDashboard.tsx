@@ -2,7 +2,7 @@ import { useState } from "react"
 import { useNavigate, useParams } from "react-router"
 
 import { api } from "@/api/client"
-import { useData } from "@/api/hooks"
+import { useMeta, useRefreshData } from "@/api/hooks"
 import type { ApplicationRow } from "@/api/types"
 import { Icon } from "@/components/ui/Icon"
 import { departmentByCode, departments } from "@/data/departments"
@@ -43,7 +43,8 @@ export function DepartmentWorkspace({
   const [schemeFilter, setSchemeFilter] = useState("सभी")
   const [blockFilter, setBlockFilter] = useState("सभी")
   const [selectedIds, setSelectedIds] = useState<string[]>([])
-  const { meta, refresh } = useData()
+  const { data: meta = null } = useMeta()
+  const refresh = useRefreshData()
   const area = useAreaLabel()
   const [bulkBusy, setBulkBusy] = useState(false)
   // Matched on the department code (names differ between Hindi and English).

@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useState } from "react"
 import { I18nextProvider } from "react-i18next"
 
 import i18n from "@/i18n"
+import { useSession } from "@/stores/session"
 
 import { createQueryClient } from "./queryClient"
 import { persistQueries, restoreQueries } from "./queryPersist"
@@ -15,6 +16,16 @@ export function Providers({ children }: { children: ReactNode }) {
     return created
   })
   useEffect(() => persistQueries(client), [client])
+  // Re-hydrate persisted queries when logging in or switching roles.
+  useEffect(
+    () =>
+      useSession.subscribe((now, before) => {
+        if (now.token && (now.user?.id !== before.user?.id || now.role !== before.role)) {
+          restoreQueries(client)
+        }
+      }),
+    [client],
+  )
   // API data is language-specific, so refetch it when the language changes.
   useEffect(() => {
     const refetch = () => void client.invalidateQueries()

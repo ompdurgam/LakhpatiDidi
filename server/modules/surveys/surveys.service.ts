@@ -1,6 +1,6 @@
 import type { PoolConnection } from "mysql2/promise"
 
-import { exec, one, transaction } from "../../db/pool.ts"
+import { exec, nextSequence, one, transaction } from "../../db/pool.ts"
 import { badRequest, notFound } from "../../shared/errors.ts"
 import { financialYear } from "../../shared/format.ts"
 import { msg } from "../../shared/i18n.ts"
@@ -13,29 +13,35 @@ import { FIELD, householdFields, type IncomeEntry, surveyBody } from "./surveys.
 
 const net = (e: IncomeEntry) => e.gross - e.cost
 
+const nextHouseholdSequence = () =>
+  nextSequence(
+    "hh_code",
+    `INSERT INTO tbl_sequences (name, next_val)
+     SELECT 'hh_code', COALESCE(MAX(CAST(SUBSTRING_INDEX(hh_code, '-', -1) AS UNSIGNED)), 0)
+     FROM tbl_households
+     ON DUPLICATE KEY UPDATE next_val = GREATEST(next_val, VALUES(next_val))`,
+  )
+
 /**
  * Next HH-<district LGD>-<block LGD>-###### code for a household in this village,
- * continuing the state-wide sequence used by the PLD import (locks the table).
+ * continuing the state-wide sequence used by the PLD import via an atomic sequence row.
  */
 async function nextHouseholdCode(db: PoolConnection, villageId: number) {
-  const place = await one<Row>(
-    // LGD codes; places without one (not from the LGD import) use their master code.
-    `SELECT COALESCE(d.lgd_code, d.code) AS district, COALESCE(b.lgd_code, b.code) AS block
-     FROM master_villages v
-     JOIN master_gram_panchayats gp ON gp.id = v.gram_panchayat_id
-     JOIN master_blocks b           ON b.id  = gp.block_id
-     JOIN master_districts d        ON d.id  = b.district_id
-     WHERE v.id = ?`,
-    [villageId],
-    db,
-  )
-  const row = await one<Row>(
-    `SELECT COALESCE(MAX(CAST(SUBSTRING_INDEX(hh_code, '-', -1) AS UNSIGNED)), 0) + 1 AS next
-     FROM tbl_households FOR UPDATE`,
-    [],
-    db,
-  )
-  return `HH-${place?.district}-${place?.block}-${String(row?.next ?? 1).padStart(6, "0")}`
+  const [place, seq] = await Promise.all([
+    one<Row>(
+      // LGD codes; places without one (not from the LGD import) use their master code.
+      `SELECT COALESCE(d.lgd_code, d.code) AS district, COALESCE(b.lgd_code, b.code) AS block
+       FROM master_villages v
+       JOIN master_gram_panchayats gp ON gp.id = v.gram_panchayat_id
+       JOIN master_blocks b           ON b.id  = gp.block_id
+       JOIN master_districts d        ON d.id  = b.district_id
+       WHERE v.id = ?`,
+      [villageId],
+      db,
+    ),
+    nextHouseholdSequence(),
+  ])
+  return `HH-${place?.district}-${place?.block}-${String(seq).padStart(6, "0")}`
 }
 
 /**
@@ -46,7 +52,7 @@ async function nextHouseholdCode(db: PoolConnection, villageId: number) {
 export async function submitSurvey(body: unknown, user: SessionUser) {
   const surveyorId = user.id
   const area = await areaOf(user)
-  const { householdCode, responses, incomeEntries, sections, consentMethod, photo } = parse(
+  const { householdCode, responses, incomeEntries, sections, consentMethod, photoKey, photo } = parse(
     surveyBody,
     body,
   )
@@ -112,20 +118,26 @@ export async function submitSurvey(body: unknown, user: SessionUser) {
 
     let householdId: number
     let hhCode: string
+    const inlinePhoto = photoKey ? null : (photo ?? null)
     const common = [name, fields[FIELD.guardian] ?? null, fields[FIELD.age] ?? null, village.id]
     if (existing) {
       householdId = existing.id
       hhCode = existing.hh_code
       await exec(
         `UPDATE tbl_households SET didi_name = ?, guardian_name = ?, age = ?, village_id = ?,
-           mobile = COALESCE(?, mobile), didi_photo = COALESCE(?, didi_photo), shg_id = COALESCE(?, shg_id),
+           mobile = COALESCE(?, mobile),
+           didi_photo = CASE WHEN ? IS NOT NULL THEN NULL ELSE COALESCE(?, didi_photo) END,
+           photo_key = COALESCE(?, photo_key),
+           shg_id = COALESCE(?, shg_id),
            social_category = COALESCE(?, social_category), current_annual_income = ?,
            active_income_sources = ?, lifecycle_status = ?, surveyed_by = ?, surveyed_at = NOW()
          WHERE id = ?`,
         [
           ...common,
           mobile,
-          photo ?? null,
+          photoKey ?? null,
+          inlinePhoto,
+          photoKey ?? null,
           shg?.id ?? null,
           category ?? null,
           income,
@@ -139,14 +151,15 @@ export async function submitSurvey(body: unknown, user: SessionUser) {
     } else {
       hhCode = await nextHouseholdCode(db, village.id)
       const insert = await exec(
-        `INSERT INTO tbl_households (hh_code, didi_name, guardian_name, age, village_id, mobile, didi_photo, shg_id,
+        `INSERT INTO tbl_households (hh_code, didi_name, guardian_name, age, village_id, mobile, didi_photo, photo_key, shg_id,
            social_category, current_annual_income, active_income_sources, lifecycle_status, surveyed_by, surveyed_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
         [
           hhCode,
           ...common,
           mobile,
-          photo ?? null,
+          inlinePhoto,
+          photoKey ?? null,
           shg?.id ?? null,
           category,
           income,
@@ -170,9 +183,17 @@ export async function submitSurvey(body: unknown, user: SessionUser) {
     }
 
     const survey = await exec(
-      `INSERT INTO tbl_surveys (household_id, surveyor_id, status, enabled_sections, responses, consent_method, didi_photo, submitted_at)
-       VALUES (?, ?, 'submitted', ?, ?, ?, ?, NOW())`,
-      [householdId, surveyorId, sections, JSON.stringify(responses), consentMethod, photo ?? null],
+      `INSERT INTO tbl_surveys (household_id, surveyor_id, status, enabled_sections, responses, consent_method, didi_photo, photo_key, submitted_at)
+       VALUES (?, ?, 'submitted', ?, ?, ?, ?, ?, NOW())`,
+      [
+        householdId,
+        surveyorId,
+        sections,
+        JSON.stringify(responses),
+        consentMethod,
+        inlinePhoto,
+        photoKey ?? null,
+      ],
       db,
     )
     await saveSurveyDetails(

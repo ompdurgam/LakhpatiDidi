@@ -4,25 +4,32 @@ import { exec, one, query } from "../../db/pool.ts"
 import { badRequest, notFound } from "../../shared/errors.ts"
 import { formatDate, initials } from "../../shared/format.ts"
 import { localized, localizedName, msg } from "../../shared/i18n.ts"
-import type { Row } from "../../shared/types.ts"
+import type { Row, SessionUser } from "../../shared/types.ts"
 import { statusHi } from "../applications/applications.labels.ts"
+import { HOUSEHOLD_AREA_JOIN, sessionCondition } from "../auth/assignments.ts"
+import { resolveStoredPhoto } from "../surveys/photoStorage.ts"
 import { lifecycleHi, type LifecycleStatus } from "./households.labels.ts"
 
 const date = (value: unknown) => (value ? formatDate(value as string) : null)
 
-async function findHousehold(code: string) {
+async function findHousehold(code: string, user?: SessionUser, includePhoto = false) {
+  const area = user ? await sessionCondition(user) : null
+  const photoCols = includePhoto ? ", h.photo_key, h.didi_photo" : ""
   const h = await one<Row>(
-    `SELECT h.*, v.name_hi AS village_name, v.name_en AS village_name_en
-     FROM tbl_households h JOIN master_villages v ON v.id = h.village_id
-     WHERE h.hh_code = ?`,
-    [code],
+    `SELECT h.id, h.hh_code, h.didi_name, h.didi_name_en, h.current_annual_income,
+            h.lifecycle_status, h.surveyed_at, h.updated_at${photoCols},
+            v.name_hi AS village_name, v.name_en AS village_name_en
+     FROM tbl_households h
+     ${area ? HOUSEHOLD_AREA_JOIN : "JOIN master_villages v ON v.id = h.village_id"}
+     WHERE h.hh_code = ?${area ? ` AND ${area.sql}` : ""}`,
+    [code, ...(area?.params ?? [])],
   )
   if (!h) throw notFound(msg("परिवार नहीं मिला"))
   return h
 }
 
-export async function getTracker(code: string) {
-  const h = await findHousehold(code)
+export async function getTracker(code: string, user?: SessionUser) {
+  const h = await findHousehold(code, user, true)
   const [steps, sources, applications, gaps, monthly] = await Promise.all([
     one<Row>(
       `SELECT
@@ -73,7 +80,7 @@ export async function getTracker(code: string) {
       code: h.hh_code as string,
       name: localized(h, "didi_name"),
       initials: initials(h.didi_name_en, h.didi_name),
-      photo: (h.didi_photo as string | null) ?? null,
+      photo: resolveStoredPhoto(h.photo_key, h.didi_photo),
       village: localized(h, "village_name"),
       income: Number(h.current_annual_income),
       surveyed: Boolean(h.surveyed_at),
@@ -121,18 +128,21 @@ export async function getTracker(code: string) {
 }
 
 /** Records (or corrects) one source's income for the current month. */
-export async function addMonthlyIncome(code: string, body: unknown, userId: number) {
-  const { source, amount } = (body ?? {}) as { source?: unknown; amount?: unknown }
+export async function addMonthlyIncome(code: string, body: unknown, user: SessionUser) {
+  const { source, amount } = (body && typeof body === "object" ? body : {}) as {
+    source?: unknown
+    amount?: unknown
+  }
   const name = typeof source === "string" ? source.trim() : ""
   const value = Number(amount)
   if (!name || name.length > 80) throw badRequest(msg("आय स्रोत चुनें"))
   if (!Number.isFinite(value) || value <= 0 || value > 10_000_000)
     throw badRequest(msg("मान्य राशि दर्ज करें"))
-  const h = await findHousehold(code)
+  const h = await findHousehold(code, user)
   await exec(
     `INSERT INTO tbl_monthly_income_entries (household_id, month, source_name, amount, recorded_by)
      VALUES (?, DATE_FORMAT(CURDATE(), '%Y-%m-01'), ?, ?, ?)
      ON DUPLICATE KEY UPDATE amount = VALUES(amount), recorded_by = VALUES(recorded_by)`,
-    [h.id, name, value, userId],
+    [h.id, name, value, user.id],
   )
 }

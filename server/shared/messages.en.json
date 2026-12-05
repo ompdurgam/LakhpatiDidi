@@ -254,6 +254,7 @@
   "स्वीकृति": "sanction",
   "फोटो का आकार बहुत बड़ा है": "Photo size is too large",
   "अमान्य फोटो प्रारूप": "Invalid photo format",
+  "कृपया मान्य फोटो चुनें": "Please choose a valid photo",
   "6-अंकीय OTP दर्ज करें": "Enter the 6-digit OTP",
   "मान्य Local LLM URL दर्ज करें": "Enter a valid Local LLM URL",
   "AI प्रदाता सेटिंग सहेजी गई": "AI provider settings saved",

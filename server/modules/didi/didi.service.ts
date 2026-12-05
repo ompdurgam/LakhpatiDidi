@@ -8,6 +8,7 @@ import {
   lifecycleHi,
   type LifecycleStatus,
 } from "../households/households.labels.ts"
+import { resolveStoredPhoto } from "../surveys/photoStorage.ts"
 import { normalizeQuarters } from "../surveys/surveys.schemas.ts"
 import { entitlements, monthlyIncome } from "./didi.journey.ts"
 import { buildTasks, progress } from "./didi.tasks.ts"
@@ -21,7 +22,7 @@ const THRESHOLD_INCOME = 100_000
  */
 export async function getDidiProfile(mobile: string) {
   const h = await one<Row>(
-    `SELECT h.id, h.hh_code, h.didi_name, h.didi_name_en, h.guardian_name, h.age, h.mobile, h.didi_photo,
+    `SELECT h.id, h.hh_code, h.didi_name, h.didi_name_en, h.guardian_name, h.age, h.mobile, h.photo_key, h.didi_photo,
             h.social_category, h.special_status, h.is_pld, h.current_annual_income,
             h.active_income_sources, h.lifecycle_status, h.surveyed_at,
             v.name_hi AS village, v.name_en AS village_en,
@@ -93,7 +94,7 @@ export async function getDidiProfile(mobile: string) {
       guardian: (h.guardian_name as string | null) ?? null,
       age: h.age === null ? null : Number(h.age),
       mobile: h.mobile as string,
-      photo: (h.didi_photo as string | null) ?? null,
+      photo: resolveStoredPhoto(h.photo_key, h.didi_photo),
       category: h.social_category as string,
       special: h.special_status === "NONE" ? null : (h.special_status as string),
       pld: Boolean(h.is_pld),

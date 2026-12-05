@@ -1,4 +1,5 @@
-import { useState } from "react"
+import { useQueryClient } from "@tanstack/react-query"
+import { useCallback, useState } from "react"
 
 import { useTr } from "@/i18n/tr"
 import { useIsMobile } from "@/lib/useMediaQuery"
@@ -6,6 +7,7 @@ import { useIsMobile } from "@/lib/useMediaQuery"
 import { FieldDesktop } from "./FieldDesktop"
 import { FieldMobile } from "./FieldMobile"
 import type { FieldState } from "./fieldState"
+import { useOutbox } from "./offlineSurvey"
 import { useFieldScreen } from "./useFieldScreen"
 
 const sections = [
@@ -30,9 +32,20 @@ const sections = [
 export function FieldWorkspace({ onNotify }: { onNotify: (message: string) => void }) {
   const tr = useTr()
   const isMobile = useIsMobile()
+  const client = useQueryClient()
   const { screen, setScreen } = useFieldScreen()
   const [surveyStep, setSurveyStep] = useState(0)
   const [selectedLivelihoods, setSelectedLivelihoods] = useState(["E", "H", "K"])
+  const onSent = useCallback(
+    (n: number) => {
+      onNotify(tr("{{n}} सर्वे भेजे गए", { n }))
+      void client.invalidateQueries()
+    },
+    [onNotify, tr, client],
+  )
+  // Keep background outbox sync active across every field screen, not only SurveyHome.
+  const { items, online } = useOutbox(onSent)
+  const pendingCount = items.filter((i) => !i.error).length
 
   const state: FieldState = {
     onNotify,
@@ -56,7 +69,10 @@ export function FieldWorkspace({ onNotify }: { onNotify: (message: string) => vo
           <p>{tr("सर्वे से योजना आवेदन और आय ट्रैकिंग तक संपूर्ण प्रवाह")}</p>
         </div>
         <div className="sync-pill">
-          <i /> {tr("ऑफलाइन डेटा सुरक्षित • 4 लंबित")}
+          <i />{" "}
+          {online
+            ? tr("{{n}} सर्वे भेजने बाकी", { n: pendingCount })
+            : tr("ऑफ़लाइन • सर्वे फोन में सहेजे जाएँगे ({{n}} बाकी)", { n: pendingCount })}
         </div>
       </div>
       <FieldDesktop {...state} />

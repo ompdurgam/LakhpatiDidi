@@ -122,26 +122,26 @@ export async function requestOtp(mobile: string) {
 
 /** Checks the latest OTP; on success creates a session and returns its token. */
 export async function verifyOtp(mobile: string, otp: string, role?: string) {
-  const requestId = await checkOtp(mobile, otp)
-
   const user = await one<Row>(
     "SELECT id, name, role, designation, mobile, status FROM master_users WHERE mobile = ?",
     [mobile],
   )
-  if (!user || user.status !== "active") throw new HttpError(403, msg("यह खाता लॉक है।"))
-  const active = await sessionRole(user.id, user.role, role)
-
   const token = crypto.randomBytes(32).toString("hex")
+  let activeRole: Role = "didi"
+
   await transaction(async (conn) => {
+    const requestId = await checkOtp(mobile, otp, "login", conn)
+    if (!user || user.status !== "active") throw new HttpError(403, msg("यह खाता लॉक है।"))
+    activeRole = await sessionRole(user.id, user.role, role)
     await consumeOtp(requestId, conn)
     await exec(
       "INSERT INTO tbl_user_sessions (user_id, role, token_hash, expires_at) VALUES (?, ?, ?, NOW() + INTERVAL ? HOUR)",
-      [user.id, active, sha256(token), config.sessionHours],
+      [user.id, activeRole, sha256(token), config.sessionHours],
       conn,
     )
     await exec("UPDATE master_users SET last_login_at = NOW() WHERE id = ?", [user.id], conn)
   })
-  return { token, user: { ...user, role: active } as Row }
+  return { token, user: { ...user!, role: activeRole } as Row }
 }
 
 export const revokeSession = (token: string) =>

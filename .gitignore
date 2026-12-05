@@ -8,6 +8,7 @@ playwright-report
 test-results
 .github
 *.log
+/storage/
 # Beneficiary lists (personal data) and the reports the PLD import writes beside them
 /*.xlsx
 /* - new places.csv

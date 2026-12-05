@@ -49,10 +49,19 @@ export default defineConfig({
       workbox: {
         // Web Push "push" / "notificationclick" handlers (public/push-sw.js).
         importScripts: ["push-sw.js"],
-        globPatterns: ["**/*.{js,css,html,png,jpg,svg,ico,woff2}"],
+        globPatterns: ["**/*.{js,css,html,png,svg,ico,woff2}"],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [
+          {
+            urlPattern: /\/slide\d+.*\.jpg$/i,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "onboarding-slides",
+              expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
             handler: "StaleWhileRevalidate",
@@ -82,5 +91,24 @@ export default defineConfig({
   },
   resolve: {
     alias: { "@": path.resolve(import.meta.dirname, "./src") },
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: (id) => {
+          if (
+            id.includes("node_modules/react/") ||
+            id.includes("node_modules/react-dom/") ||
+            id.includes("node_modules/react-router/")
+          )
+            return "vendor-react"
+          if (id.includes("node_modules/@tanstack/") || id.includes("node_modules/dexie/") || id.includes("node_modules/zustand/"))
+            return "vendor-data"
+          if (id.includes("node_modules/i18next") || id.includes("node_modules/react-i18next"))
+            return "vendor-i18n"
+          return undefined
+        },
+      },
+    },
   },
 })

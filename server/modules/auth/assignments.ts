@@ -27,9 +27,20 @@ export type Assignment = {
   path: { district?: string; block?: string; gram_panchayat?: string; village?: string }
 }
 
+/** Shared geography join from tbl_households `h` up to master_blocks `b`. */
+export const HOUSEHOLD_AREA_JOIN = `JOIN master_villages v ON v.id = h.village_id
+  JOIN master_gram_panchayats gp ON gp.id = v.gram_panchayat_id
+  JOIN master_blocks b ON b.id = gp.block_id`
+
 /** Every assignment of a user, most senior role first. */
 export async function assignmentsOf(userId: number): Promise<Assignment[]> {
   return (await loadAssignments("a.user_id = ?", [userId])).get(userId) ?? []
+}
+
+/** Assignments for a specific page/batch of user IDs (avoids scanning 6.7L+ users). */
+export async function assignmentsForUsers(userIds: number[]): Promise<Map<number, Assignment[]>> {
+  if (!userIds.length) return new Map()
+  return loadAssignments("a.user_id IN (?)", [userIds])
 }
 
 /** Every user's assignments (admin user list), by user id. */

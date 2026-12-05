@@ -4,7 +4,6 @@ import { useTr } from "@/i18n/tr"
 export function SurveyCompanion({
   step,
   setStep,
-  setScreen,
   sections,
   selectedLivelihoods,
 }: {
@@ -47,8 +46,8 @@ export function SurveyCompanion({
           </button>
         ))}
       </div>
-      <button className="primary companion-cta" onClick={() => setScreen("recommend")}>
-        {tr("सर्वे जमा कर योजना सुझाव देखें")} <Icon name="arrow" size={17} />
+      <button className="primary companion-cta" onClick={() => setStep(11)}>
+        {tr("समीक्षा और सहमति")} <Icon name="arrow" size={17} />
       </button>
     </>
   )

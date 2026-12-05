@@ -4,6 +4,7 @@ import { useNavigate } from "react-router"
 import { Icon } from "@/components/ui/Icon"
 import { PldDownload } from "@/features/households/PldDownload"
 import { useTr } from "@/i18n/tr"
+import { downloadCsv } from "@/lib/csv"
 
 import { money, num, pct } from "../format"
 import type { ChildArea, Overview } from "../useOverview"
@@ -110,25 +111,19 @@ export function ChildAreaTable({ data }: { data: Overview }) {
 
 /** CSV of the child areas' coverage (Excel opens it; the BOM keeps Hindi readable). */
 function downloadCoverage(data: Overview) {
-  const header = ["LGD code", "Area", "Didis", "PLD", "Surveyed", "Coverage %", "Lakhpati"]
-  const rows = data.children.map((c) => [
-    c.code,
-    c.name,
-    c.households,
-    c.pld,
-    c.surveyed,
-    pct(c.surveyed, c.households),
-    c.lakhpati,
-  ])
-  const csv = [header, ...rows]
-    .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
-    .join("\r\n")
-  const url = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }))
-  Object.assign(document.createElement("a"), {
-    href: url,
-    download: `coverage-${data.area.code}.csv`,
-  }).click()
-  URL.revokeObjectURL(url)
+  downloadCsv(
+    `coverage-${data.area.code}.csv`,
+    ["LGD code", "Area", "Didis", "PLD", "Surveyed", "Coverage %", "Lakhpati"],
+    data.children.map((c) => [
+      c.code,
+      c.name,
+      c.households,
+      c.pld,
+      c.surveyed,
+      pct(c.surveyed, c.households),
+      c.lakhpati,
+    ]),
+  )
 }
 
 /** The area's report: live summary to print, and downloads. */

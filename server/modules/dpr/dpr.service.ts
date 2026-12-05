@@ -1,7 +1,7 @@
-import { exec, one, transaction } from "../../db/pool.ts"
+import { exec, nextSequence, one, transaction } from "../../db/pool.ts"
 import { badRequest, conflict, notFound } from "../../shared/errors.ts"
 import { msg } from "../../shared/i18n.ts"
-import type { Row } from "../../shared/types.ts"
+import type { Row, SessionUser } from "../../shared/types.ts"
 import { notifyApplication } from "../notifications/notifications.applications.ts"
 import { leverage, recommend } from "../recommendations/engine.ts"
 import { type Household, loadHousehold, toProfile } from "../recommendations/household.ts"
@@ -18,9 +18,9 @@ import {
 
 export type SaveInput = { step: number; items: CostItem[]; remarks: string; documents: string[] }
 
-/** Household + scheme for a DPR; 404 when either is unknown or the scheme needs no DPR. */
-async function resolve(code: string, schemeCode: string) {
-  const [household, schemes] = await Promise.all([loadHousehold(code), loadSchemes()])
+/** Household + scheme for a DPR; 404 when either is unknown or outside the user's area. */
+async function resolve(code: string, schemeCode: string, user?: SessionUser) {
+  const [household, schemes] = await Promise.all([loadHousehold(code, user), loadSchemes()])
   if (!household) throw notFound(msg("परिवार नहीं मिला"))
   const scheme = schemes.get(schemeCode)
   if (!scheme || !ruleFor(schemeCode)) throw notFound(msg("इस योजना के लिए DPR नहीं बनता"))
@@ -47,8 +47,8 @@ function fitFor(h: Household, schemeCode: string) {
 }
 
 /** Everything the DPR screens need: household facts, scheme, the draft and the money. */
-export async function getDpr(code: string, schemeCode: string) {
-  const { household: h, scheme } = await resolve(code, schemeCode)
+export async function getDpr(code: string, schemeCode: string, user?: SessionUser) {
+  const { household: h, scheme } = await resolve(code, schemeCode, user)
   const [application, draft] = await Promise.all([
     existingApplication(h.id, scheme.id),
     draftOf(h.id, scheme.id),
@@ -112,8 +112,13 @@ export async function getDpr(code: string, schemeCode: string) {
 }
 
 /** Saves the DPR in progress. Reaching the last step with a project cost makes it "filled". */
-export async function saveDpr(code: string, schemeCode: string, input: SaveInput, userId: number) {
-  const { household: h, scheme } = await resolve(code, schemeCode)
+export async function saveDpr(
+  code: string,
+  schemeCode: string,
+  input: SaveInput,
+  user: SessionUser,
+) {
+  const { household: h, scheme } = await resolve(code, schemeCode, user)
   if (await existingApplication(h.id, scheme.id))
     throw conflict(msg("इस योजना का आवेदन पहले ही भेजा जा चुका है"))
   const total = totalOf(input.items)
@@ -132,24 +137,26 @@ export async function saveDpr(code: string, schemeCode: string, input: SaveInput
       JSON.stringify(input.items),
       input.remarks,
       JSON.stringify(input.documents),
-      userId,
+      user.id,
     ],
   )
   return { status, step: input.step, total }
 }
 
-async function nextApplicationCode(db: Parameters<Parameters<typeof transaction>[0]>[0]) {
-  const row = await one<Row>(
-    "SELECT COALESCE(MAX(CAST(SUBSTRING(app_code, 5) AS UNSIGNED)), 260000) + 1 AS next FROM tbl_applications FOR UPDATE",
-    [],
-    db,
+async function nextApplicationCode() {
+  const next = await nextSequence(
+    "app_code",
+    `INSERT INTO tbl_sequences (name, next_val)
+     SELECT 'app_code', COALESCE(MAX(CAST(SUBSTRING(app_code, 5) AS UNSIGNED)), 260000)
+     FROM tbl_applications
+     ON DUPLICATE KEY UPDATE next_val = GREATEST(next_val, VALUES(next_val))`,
   )
-  return `APP-${row?.next}`
+  return `APP-${next}`
 }
 
 /** Turns a filled DPR into an application routed to the scheme's department and block officer. */
-export async function sendDpr(code: string, schemeCode: string, userId: number) {
-  const { household: h, scheme } = await resolve(code, schemeCode)
+export async function sendDpr(code: string, schemeCode: string, user: SessionUser) {
+  const { household: h, scheme } = await resolve(code, schemeCode, user)
   const draft = await draftOf(h.id, scheme.id)
   if (draft?.status === "sent" || (await existingApplication(h.id, scheme.id)))
     throw conflict(msg("इस योजना का आवेदन पहले ही भेजा जा चुका है"))
@@ -178,7 +185,7 @@ export async function sendDpr(code: string, schemeCode: string, userId: number) 
       [h.blockId, scheme.departmentId, scheme.id],
       db,
     )
-    const appCode = await nextApplicationCode(db)
+    const appCode = await nextApplicationCode()
     const created = await exec(
       `INSERT INTO tbl_applications
          (app_code, household_id, scheme_id, department_id, block_id, project_cost, subsidy_amount,
@@ -201,13 +208,13 @@ export async function sendDpr(code: string, schemeCode: string, userId: number) 
     await exec(
       `INSERT INTO tbl_application_events (application_id, event_type, to_status, note, actor_user_id)
        VALUES (?, 'dpr_submitted', 'submitted', ?, ?)`,
-      [created.insertId, "DPR जमा (फील्ड सर्वेयर द्वारा)", userId],
+      [created.insertId, "DPR जमा (फील्ड सर्वेयर द्वारा)", user.id],
       db,
     )
-    await notifyApplication(created.insertId, "submitted", { actorId: userId }, db)
+    await notifyApplication(created.insertId, "submitted", { actorId: user.id }, db)
     await exec(
       "UPDATE tbl_dpr_drafts SET status = 'sent', application_id = ?, updated_by = ? WHERE id = ?",
-      [created.insertId, userId, draft.id],
+      [created.insertId, user.id, draft.id],
       db,
     )
     const sla = await one<Row>(

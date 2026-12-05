@@ -100,9 +100,9 @@ function VillageForm({ code, onBack }: { code: string; onBack: () => void }) {
   const setInstitution = (item: string, answer: Answer) =>
     setR({ ...r, institutions: { ...r.institutions, [item]: answer } })
   const setNeed = (index: number, value: string) => {
-    const needs = [...r.needs]
+    const needs = [r.needs[0] ?? "", r.needs[1] ?? "", r.needs[2] ?? ""]
     needs[index] = value
-    setR({ ...r, needs: needs.filter(Boolean).slice(0, 3) })
+    setR({ ...r, needs })
   }
   const submit = async () => {
     try {

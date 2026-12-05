@@ -2,7 +2,8 @@
 import { one, query } from "../../db/pool.ts"
 import { initials } from "../../shared/format.ts"
 import { localized, msg } from "../../shared/i18n.ts"
-import type { Row } from "../../shared/types.ts"
+import type { Row, SessionUser } from "../../shared/types.ts"
+import { sessionCondition } from "../auth/assignments.ts"
 import { lifecycleHi, type LifecycleStatus } from "../households/households.labels.ts"
 import { sourceKind } from "./engine.ts"
 import type { Profile } from "./types.ts"
@@ -92,22 +93,35 @@ export const toHousehold = (r: Row, sources: Source[]): Household => ({
   sources,
 })
 
-export async function loadHousehold(code: string): Promise<Household | undefined> {
-  const r = await one<Row>(`${HOUSEHOLD_SQL} WHERE h.hh_code = ?`, [code])
+export async function loadHousehold(
+  code: string,
+  user?: SessionUser,
+): Promise<Household | undefined> {
+  const area = user ? await sessionCondition(user) : null
+  const r = await one<Row>(
+    `${HOUSEHOLD_SQL} WHERE h.hh_code = ?${area ? ` AND ${area.sql}` : ""}`,
+    [code, ...(area?.params ?? [])],
+  )
   if (!r) return undefined
   const sources = (await sourcesFor([r.id])).get(r.id) ?? []
   return toHousehold(r, sources)
 }
 
-/** Surveyed households (newest survey first), optionally filtered by name / code / village. */
-export async function loadSurveyed(search: string, limit = 300) {
-  const like = `%${search.trim()}%`
+/** Surveyed households in the user's area (newest first), optionally filtered by name / code / village. */
+export async function loadSurveyed(search: string, limit = 300, user?: SessionUser) {
+  const area = user ? await sessionCondition(user) : null
+  const q = search.trim()
+  const like = `%${q}%`
+  const searchClause = q
+    ? "AND (h.didi_name LIKE ? OR h.didi_name_en LIKE ? OR h.hh_code LIKE ? OR v.name_hi LIKE ? OR v.name_en LIKE ?)"
+    : ""
   const rows = await query<Row>(
     `${HOUSEHOLD_SQL}
      WHERE h.surveyed_at IS NOT NULL
-       AND (? = '%%' OR h.didi_name LIKE ? OR h.didi_name_en LIKE ? OR h.hh_code LIKE ? OR v.name_hi LIKE ? OR v.name_en LIKE ?)
+       ${area ? `AND ${area.sql}` : ""}
+       ${searchClause}
      ORDER BY h.surveyed_at DESC, h.id DESC LIMIT ?`,
-    [like, like, like, like, like, like, limit],
+    [...(area?.params ?? []), ...(q ? [like, like, like, like, like] : []), limit],
   )
   const sources = await sourcesFor(rows.map((r) => r.id))
   return rows.map((r) => toHousehold(r, sources.get(r.id) ?? []))

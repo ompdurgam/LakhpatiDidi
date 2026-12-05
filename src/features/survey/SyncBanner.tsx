@@ -39,7 +39,7 @@ export function SyncBanner() {
       {failed.map((item) => (
         <div key={item.id} className="outbox-failed">
           <strong>{item.name || tr("सर्वे")}</strong>: {item.error}
-          <button className="text-button" onClick={() => removeFromOutbox(item.id)}>
+          <button className="text-button" onClick={() => void removeFromOutbox(item.id)}>
             {tr("हटाएँ")}
           </button>
         </div>

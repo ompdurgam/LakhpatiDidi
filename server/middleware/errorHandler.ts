@@ -11,6 +11,8 @@ export function errorHandler(error: unknown, _req: Request, res: Response, _next
   const err = error as { type?: string; code?: string }
   if (err?.type === "entity.parse.failed")
     return res.status(400).json({ error: msg("अमान्य JSON") })
+  if (err?.type === "entity.too.large")
+    return res.status(413).json({ error: msg("फोटो का आकार बहुत बड़ा है") })
   console.error(error)
   const dbDown = DB_DOWN.includes(err?.code ?? "")
   res

@@ -48,10 +48,18 @@ export function AdminSurveySettings({ onNotify }: { onNotify: (message: string) 
             "K मजदूरी",
           ].map((item) => {
             const code = item[0]
+            const isOn = enabled.includes(code)
             return (
               <label key={item}>
                 <span>{tr(item)}</span>
-                <button className={enabled.includes(code) ? "on" : ""} onClick={() => toggle(code)}>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={isOn}
+                  aria-label={tr(item)}
+                  className={isOn ? "on" : ""}
+                  onClick={() => toggle(code)}
+                >
                   <i />
                 </button>
               </label>

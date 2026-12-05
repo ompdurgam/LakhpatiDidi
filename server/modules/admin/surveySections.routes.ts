@@ -2,6 +2,7 @@ import { Router } from "express"
 import { z } from "zod"
 
 import { exec, one, query } from "../../db/pool.ts"
+import { requireRole } from "../../middleware/auth.ts"
 import { badRequest, notFound } from "../../shared/errors.ts"
 import { msg } from "../../shared/i18n.ts"
 import type { Row } from "../../shared/types.ts"
@@ -20,8 +21,11 @@ surveySectionsRouter.get("/", async (_req, res) => {
   res.json(rows.map((r) => ({ code: r.code, name: r.name, enabled: Boolean(r.is_enabled) })))
 })
 
-surveySectionsRouter.patch("/:code", async (req, res) => {
-  const { code } = req.params
+surveySectionsRouter.patch(
+  "/:code",
+  requireRole("admin", "state", "district", "block"),
+  async (req, res) => {
+    const code = String(req.params.code)
   const { enabled } = parse(z.object({ enabled: z.unknown().transform(Boolean) }), req.body)
   if (code === LOCKED_SECTION && !enabled)
     throw badRequest(msg("पहचान सेक्शन (A) बंद नहीं किया जा सकता"))

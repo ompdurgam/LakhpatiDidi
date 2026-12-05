@@ -1,5 +1,6 @@
 import { type AiProvider, aiReplyLang, generateAiJson } from "../../shared/ai.ts"
 import { requestLang } from "../../shared/i18n.ts"
+import type { SessionUser } from "../../shared/types.ts"
 import { type CostItem, financing, totalOf } from "./costs.ts"
 import { getDpr } from "./dpr.service.ts"
 
@@ -15,8 +16,9 @@ export async function generateDprNarrative(
   code: string,
   schemeCode: string,
   items?: CostItem[],
+  user?: SessionUser,
 ): Promise<DprNarrativeResult> {
-  const dpr = await getDpr(code, schemeCode)
+  const dpr = await getDpr(code, schemeCode, user)
   const costItems = items?.length ? items : dpr.draft.items
   const money = financing(totalOf(costItems), dpr.scheme.subsidyPercent, dpr.scheme.maxCost)
   const en = requestLang() === "en"
@@ -32,9 +34,6 @@ export async function generateDprNarrative(
   })
 
   const anonymized = {
-    householdCode: dpr.household.code,
-    village: dpr.household.village,
-    block: dpr.household.block,
     category: dpr.household.category,
     specialStatus: dpr.household.special,
     currentIncomeInr: dpr.household.income,

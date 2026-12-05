@@ -9,7 +9,7 @@ export const STRICT_SQL_MODE =
 export const pool: Pool = mysql.createPool({
   ...config.db,
   charset: "utf8mb4_unicode_ci",
-  connectionLimit: 10,
+  connectionLimit: config.dbPoolLimit,
   dateStrings: true,
   decimalNumbers: true,
   timezone: "+05:30",
@@ -63,4 +63,19 @@ export async function transaction<T>(work: (conn: PoolConnection) => Promise<T>)
   } finally {
     conn.release()
   }
+}
+
+/** Atomically increments and returns a named counter from `tbl_sequences` without locking data tables. */
+export async function nextSequence(name: string, seedSql: string): Promise<number> {
+  const res = await exec(
+    "UPDATE tbl_sequences SET next_val = LAST_INSERT_ID(next_val + 1) WHERE name = ?",
+    [name],
+  )
+  if (res.affectedRows > 0 && res.insertId > 0) return res.insertId
+  await exec(seedSql)
+  const retry = await exec(
+    "UPDATE tbl_sequences SET next_val = LAST_INSERT_ID(next_val + 1) WHERE name = ?",
+    [name],
+  )
+  return retry.insertId
 }

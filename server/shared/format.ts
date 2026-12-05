@@ -67,17 +67,20 @@ export const maskMobile = (mobile: string) => `${mobile.slice(0, 2)}••••
 
 export const sha256 = (value: string) => crypto.createHash("sha256").update(value).digest("hex")
 
-/** Today as YYYY-MM-DD. */
-export const today = () => new Date().toISOString().slice(0, 10)
+/** Date shifted by +05:30 so UTC methods read IST calendar components regardless of host TZ. */
+export const istNowDate = (now = Date.now()) => new Date(now + 5.5 * 3600_000)
+
+/** Today in IST as YYYY-MM-DD. */
+export const today = () => istNowDate().toISOString().slice(0, 10)
 
 /** Current time in IST as "YYYY-MM-DD HH:MM". */
-export const nowIst = () =>
-  new Date(Date.now() + 5.5 * 3600_000).toISOString().replace("T", " ").slice(0, 16)
+export const nowIst = () => istNowDate().toISOString().replace("T", " ").slice(0, 16)
 
 /** Indian financial year label for a date, e.g. "2026-27". */
-export function financialYear(date = new Date()) {
-  const year = date.getFullYear()
-  return date.getMonth() >= 3
+export function financialYear(date?: Date) {
+  const year = date ? date.getFullYear() : istNowDate().getUTCFullYear()
+  const month = date ? date.getMonth() : istNowDate().getUTCMonth()
+  return month >= 3
     ? `${year}-${String(year + 1).slice(2)}`
     : `${year - 1}-${String(year).slice(2)}`
 }

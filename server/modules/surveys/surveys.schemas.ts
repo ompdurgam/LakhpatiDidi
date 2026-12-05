@@ -2,6 +2,7 @@ import { z } from "zod"
 
 import { msg } from "../../shared/i18n.ts"
 import { mobile, text } from "../../shared/validation.ts"
+import { PHOTO_KEY_RE } from "./photoStorage.ts"
 
 const QUARTERS = ["Q1", "Q2", "Q3", "Q4"] as const
 
@@ -64,6 +65,11 @@ export const didiPhoto = z
     error: () => msg("अमान्य फोटो प्रारूप"),
   })
 
+export const photoKeySchema = z
+  .string()
+  .trim()
+  .regex(PHOTO_KEY_RE, { error: () => msg("अमान्य फोटो प्रारूप") })
+
 export const surveyBody = z.object({
   // Set when completing the survey of a Didi already on record (e.g. the PLD list).
   householdCode: householdCode.optional().catch(undefined),
@@ -74,6 +80,7 @@ export const surveyBody = z.object({
     .catch([])
     .transform((s) => (s.length ? s.join("").slice(0, 30) : "ABCDEFGHIJK")),
   consentMethod: z.enum(["OTP"]).catch("OTP"),
+  photoKey: z.preprocess((v) => (v === "" || v === null ? undefined : v), photoKeySchema.optional()),
   photo: z.preprocess((v) => (v === "" || v === null ? undefined : v), didiPhoto.optional()),
 })
 

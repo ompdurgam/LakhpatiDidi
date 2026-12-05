@@ -1,11 +1,17 @@
 import { useEffect, useRef, useState } from "react"
 import { useParams } from "react-router"
 
-import { api, ApiError } from "@/api/client"
+import { api, ApiError, uploadBinary } from "@/api/client"
 import { useRefreshData } from "@/api/hooks"
 import { SurveyDraftContext } from "@/components/ui/draft"
 import { Icon } from "@/components/ui/Icon"
-import { clearDraft, loadDraft, queueSurvey, saveDraft } from "@/features/survey/offlineSurvey"
+import {
+  clearDraft,
+  loadDraft,
+  type LocalDraft,
+  queueSurvey,
+  saveDraft,
+} from "@/features/survey/offlineSurvey"
 import { IdentificationForm } from "@/features/survey/sections/IdentificationForm"
 import { IncomeBaselineForm } from "@/features/survey/sections/IncomeBaselineForm"
 import { LivelihoodSection } from "@/features/survey/sections/livelihood/LivelihoodSection"
@@ -21,6 +27,7 @@ import { SurveyReview } from "@/features/survey/SurveyReview"
 import { SurveySuccess } from "@/features/survey/SurveySuccess"
 import type { IncomeEntry, SurveyResult } from "@/features/survey/types"
 import { useTr } from "@/i18n/tr"
+import { createPreviewUrl } from "@/lib/photoCapture"
 
 type SurveyFormProps = {
   step: number
@@ -38,7 +45,28 @@ export function SurveyForm(props: SurveyFormProps) {
   const tr = useTr()
   const { householdId } = useParams()
   const household = useSurveyHousehold(householdId)
-  if (householdId && !household.data)
+  const [resetCount, setResetCount] = useState(0)
+  const [draftState, setDraftState] = useState<{
+    key: string
+    ready: boolean
+    draft: LocalDraft | null
+  }>({ key: householdId ?? "new", ready: false, draft: null })
+  useEffect(() => {
+    let active = true
+    const key = householdId ?? "new"
+    void loadDraft(householdId)
+      .then((draft) => {
+        if (active) setDraftState({ key, ready: true, draft })
+      })
+      .catch(() => {
+        if (active) setDraftState({ key, ready: true, draft: null })
+      })
+    return () => {
+      active = false
+    }
+  }, [householdId])
+  const draftReady = draftState.ready && draftState.key === (householdId ?? "new")
+  if ((householdId && !household.data) || !draftReady)
     return (
       <div className="phone-content survey-form">
         <p className="home-empty" role={household.isError ? "alert" : undefined}>
@@ -48,11 +76,28 @@ export function SurveyForm(props: SurveyFormProps) {
         </p>
       </div>
     )
-  return <SurveyFormBody key={householdId ?? "new"} {...props} household={household.data} />
+  const resetDraft = () => {
+    void clearDraft(householdId).then(() => {
+      props.setStep(0)
+      setDraftState({ key: householdId ?? "new", ready: true, draft: null })
+      setResetCount((n) => n + 1)
+    })
+  }
+  return (
+    <SurveyFormBody
+      key={`${householdId ?? "new"}-${resetCount}`}
+      {...props}
+      household={household.data}
+      local={draftState.draft}
+      onReset={resetDraft}
+    />
+  )
 }
 
 function SurveyFormBody({
   household,
+  local,
+  onReset,
   step,
   setStep,
   sections,
@@ -61,13 +106,15 @@ function SurveyFormBody({
   onNotify,
   onSeeRecommendations,
   onNextFamily,
-}: SurveyFormProps & { household?: SurveyHousehold }) {
+}: SurveyFormProps & {
+  household?: SurveyHousehold
+  local: LocalDraft | null
+  onReset: () => void
+}) {
   const tr = useTr()
   const [submitted, setSubmitted] = useState<SurveyResult | null>(null)
   const [queued, setQueued] = useState(false)
   const [submitError, setSubmitError] = useState("")
-  // The copy of this survey saved on the phone, if the CRP left it unfinished.
-  const [local] = useState(() => loadDraft(household?.code))
   // Every TextControl / SelectControl in the form writes its value here (keyed by label).
   // A Didi on record starts from her details (name, place, SHG…), then any saved draft.
   const [draft] = useState<Record<string, string>>(() => ({
@@ -75,24 +122,72 @@ function SurveyFormBody({
     ...(local?.responses ?? {}),
   }))
   const [photo, setPhoto] = useState<string>(() => local?.photo ?? household?.photo ?? "")
+  const [photoBlob, setPhotoBlob] = useState<Blob | undefined>(() => local?.photoBlob)
   const [photoAt, setPhotoAt] = useState<string>(
     () => local?.photoAt ?? (household?.photo ? tr("पहले से सहेजा गया") : ""),
   )
+  useEffect(() => {
+    if (!local?.photoBlob || local.photo) return
+    let cancelled = false
+    let generated = ""
+    void createPreviewUrl(local.photoBlob).then((url) => {
+      if (cancelled) {
+        if (url.startsWith("blob:")) URL.revokeObjectURL(url)
+        return
+      }
+      generated = url
+      setPhoto(url)
+    })
+    return () => {
+      cancelled = true
+      if (generated.startsWith("blob:")) URL.revokeObjectURL(generated)
+    }
+  }, [local])
   const refreshData = useRefreshData()
   const refreshList = useRefreshSurveyList()
   const submitSurvey = async (consentMethod: string) => {
     setSubmitError("")
-    const body = {
+    const existingKey = photo.startsWith("/api/media/") ? photo.slice("/api/media/".length) : undefined
+    const baseBody = {
       householdCode: household?.code,
       responses: draft,
       incomeEntries,
       sections: sections.map((name) => name.trim().charAt(0)),
       consentMethod,
-      ...(photo ? { photo } : {}),
+      ...(existingKey ? { photoKey: existingKey } : {}),
+      ...(!photoBlob && photo.startsWith("data:image/") ? { photo } : {}),
     }
+    const queueOffline = async (body: unknown, blob?: Blob) => {
+      try {
+        await queueSurvey(draft["SHG सदस्य का नाम"] || household?.name || "", body, blob)
+        await clearDraft(household?.code)
+        setQueued(true)
+        onNotify(tr("इंटरनेट नहीं — सर्वे फोन में सुरक्षित, नेटवर्क आते ही अपने आप भेजा जाएगा"))
+      } catch {
+        setSubmitError(tr("फोन स्टोरेज भरा है — कृपया इंटरनेट से जुड़कर पुनः प्रयास करें"))
+      }
+    }
+
+    let uploadedPhotoKey: string | undefined
+    if (photoBlob) {
+      try {
+        const res = await uploadBinary<{ photoKey: string }>("/surveys/photos", photoBlob)
+        uploadedPhotoKey = res.photoKey
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 0) {
+          await queueOffline(baseBody, photoBlob)
+          return
+        }
+        setSubmitError((e as Error).message)
+        onNotify((e as Error).message)
+        return
+      }
+    }
+
+    const body = uploadedPhotoKey ? { ...baseBody, photoKey: uploadedPhotoKey } : baseBody
     try {
       const result = await api<SurveyResult>("/surveys", { body })
-      clearDraft(household?.code)
+      await clearDraft(household?.code)
       setSubmitted(result)
       onNotify(
         result.created
@@ -102,12 +197,9 @@ function SurveyFormBody({
       void refreshData()
       void refreshList()
     } catch (e) {
-      // No network: keep it in the phone's outbox; it is sent when the connection returns.
+      // No network: keep it in IndexedDB outbox; if photo already uploaded, only JSON is queued.
       if (e instanceof ApiError && e.status === 0) {
-        queueSurvey(draft["SHG सदस्य का नाम"] || household?.name || "", body)
-        clearDraft(household?.code)
-        setQueued(true)
-        onNotify(tr("इंटरनेट नहीं — सर्वे फोन में सुरक्षित, नेटवर्क आते ही अपने आप भेजा जाएगा"))
+        await queueOffline(body)
         return
       }
       setSubmitError((e as Error).message)
@@ -137,26 +229,41 @@ function SurveyFormBody({
     setSelectedLivelihoods(local.livelihoods)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the form opens
   }, [])
-  // Save the survey on the phone every few seconds while it is being filled.
-  const latest = useRef({ incomeEntries, step, selectedLivelihoods, photo, photoAt })
-  latest.current = { incomeEntries, step, selectedLivelihoods, photo, photoAt }
+  // Save the survey on the phone every few seconds only when the draft actually changed.
+  const latest = useRef({ incomeEntries, step, selectedLivelihoods, photo, photoBlob, photoAt })
+  latest.current = { incomeEntries, step, selectedLivelihoods, photo, photoBlob, photoAt }
+  const lastSavedDigest = useRef("")
   const done = Boolean(submitted) || queued
   useEffect(() => {
     if (done) return
-    const save = () =>
-      saveDraft(household?.code, {
-        responses: draft,
-        incomeEntries: latest.current.incomeEntries,
-        step: latest.current.step,
-        livelihoods: latest.current.selectedLivelihoods,
-        photo: latest.current.photo || undefined,
-        photoAt: latest.current.photoAt || undefined,
-        savedAt: new Date().toISOString(),
+    const save = (force = false) => {
+      const cur = latest.current
+      const digest = JSON.stringify({
+        r: draft,
+        i: cur.incomeEntries,
+        s: cur.step,
+        l: cur.selectedLivelihoods,
+        p: cur.photo,
+        pb: cur.photoBlob ? `${cur.photoBlob.size}:${cur.photoBlob.type}` : "",
+        pa: cur.photoAt,
       })
-    const timer = window.setInterval(save, 3000)
+      if (!force && digest === lastSavedDigest.current) return
+      lastSavedDigest.current = digest
+      void saveDraft(household?.code, {
+        responses: draft,
+        incomeEntries: cur.incomeEntries,
+        step: cur.step,
+        livelihoods: cur.selectedLivelihoods,
+        photo: cur.photo || undefined,
+        photoBlob: cur.photoBlob,
+        photoAt: cur.photoAt || undefined,
+        savedAt: new Date().toISOString(),
+      }).catch(() => undefined)
+    }
+    const timer = window.setInterval(() => save(false), 3000)
     return () => {
       window.clearInterval(timer)
-      save()
+      save(false)
     }
   }, [done, draft, household?.code])
   const conditionalCodes = ["E", "F", "G", "H", "I", "J", "K"]
@@ -187,34 +294,6 @@ function SurveyFormBody({
       }
     }
   }
-  const fields =
-    step === 1
-      ? [
-          ["फसल / खेती आय", "₹32,000"],
-          ["NTFP आय", "₹18,500"],
-          ["मजदूरी आय", "₹28,000"],
-          ["वार्षिक शुद्ध आय", "₹78,500"],
-        ]
-      : step === 2
-        ? [
-            ["ऋण स्रोत", "SHG / CIF"],
-            ["बकाया राशि", "₹12,000"],
-            ["ऋण उद्देश्य", "कृषि निवेश"],
-            ["वर्ष", "2025"],
-          ]
-        : step === 3
-          ? [
-              ["MGNREGA जॉब कार्ड", "प्राप्त"],
-              ["PMAY-G", "आवेदन लंबित"],
-              ["जन धन खाता", "प्राप्त"],
-              ["आयुष्मान कार्ड", "आवेदन नहीं"],
-            ]
-          : [
-              ["मुख्य गतिविधि", sections[step]],
-              ["वार्षिक शुद्ध आय", step === 7 ? "₹18,500" : "₹32,000"],
-              ["सहायता चाहिए", "उपकरण / बाजार संपर्क"],
-              ["प्रशिक्षण / ऋण", "हाँ / हाँ"],
-            ]
   const heading =
     step === 0
       ? tr("A. पहचान और परिवार")
@@ -252,7 +331,9 @@ function SurveyFormBody({
     <SurveyDraftContext.Provider value={draft}>
       <div className="phone-content survey-form" ref={formTop}>
         <div className="form-top">
-          <button onClick={previousStep}>‹</button>
+          <button type="button" aria-label={tr("पिछला")} onClick={previousStep}>
+            ‹
+          </button>
           <div>
             <strong>{tr("परिवार सर्वे")}</strong>
             <span>
@@ -274,13 +355,7 @@ function SurveyFormBody({
                 }),
               })}
             </span>
-            <button
-              className="text-button"
-              onClick={() => {
-                clearDraft(household?.code)
-                window.location.reload()
-              }}
-            >
+            <button type="button" className="text-button" onClick={onReset}>
               {tr("नया शुरू करें")}
             </button>
           </div>
@@ -316,18 +391,6 @@ function SurveyFormBody({
           <SchemeSaturationForm />
         ) : step >= 4 && step <= 10 ? (
           <LivelihoodSection step={step} baselineEntries={incomeEntries} />
-        ) : step < 11 ? (
-          <div className="mobile-form-fields">
-            {fields.map(([label, value]) => (
-              <label key={label}>
-                <span>{tr(label)}</span>
-                <div>
-                  {tr(value)}
-                  <Icon name="chevron" size={15} />
-                </div>
-              </label>
-            ))}
-          </div>
         ) : (
           <SurveyReview
             sections={sections}
@@ -336,9 +399,10 @@ function SurveyFormBody({
             incomeEntries={incomeEntries}
             photo={photo}
             photoAt={photoAt}
-            onPhotoChange={(nextPhoto, nextAt) => {
+            onPhotoChange={(nextPhoto, nextAt, nextBlob) => {
               setPhoto(nextPhoto)
               setPhotoAt(nextAt)
+              if (nextBlob !== undefined) setPhotoBlob(nextBlob)
             }}
             onSubmit={submitSurvey}
           />

@@ -1,15 +1,17 @@
-import { Router } from "express"
+import express, { Router } from "express"
 import { z } from "zod"
 
+import { config } from "../../config.ts"
 import { currentUser } from "../../middleware/auth.ts"
+import { rateLimit } from "../../middleware/rateLimit.ts"
 import { notFound } from "../../shared/errors.ts"
 import { formatDate, maskMobile, nowIst } from "../../shared/format.ts"
 import { msg } from "../../shared/i18n.ts"
-import { checkOtp, consumeOtp, issueOtp } from "../../shared/otp.ts"
+import { issueOtp, verifyAndConsumeOtp } from "../../shared/otp.ts"
 import { parse } from "../../shared/validation.ts"
 import { audit } from "../audit/audit.service.ts"
-import { invalidateVillageStats } from "../monitoring/monitoring.area.ts"
 import { askAboutBestScheme } from "../recommendations/suggestions.ts"
+import { savePhotoBuffer } from "./photoStorage.ts"
 import { householdForSurvey, listForSurvey } from "./surveyList.ts"
 import { consentOtpBody, consentVerifyBody, householdCode } from "./surveys.schemas.ts"
 import { submitSurvey } from "./surveys.service.ts"
@@ -38,35 +40,52 @@ surveysRouter.get("/households/:code", async (req, res) => {
   res.json(household)
 })
 
+const consentOtpLimit = rateLimit({ windowMs: 15 * 60_000, max: 60, prefix: "consent-otp" })
+
 /** Sends a 6-digit consent OTP to the Didi's mobile number. */
-surveysRouter.post("/consent/otp", async (req, res) => {
+surveysRouter.post("/consent/otp", consentOtpLimit, async (req, res) => {
   const { mobile: phone } = parse(consentOtpBody, req.body)
-  res.json(await issueOtp(phone))
+  res.json(await issueOtp(phone, "consent"))
 })
 
 /** Verifies the Didi's consent OTP before survey submission. */
-surveysRouter.post("/consent/verify", async (req, res) => {
+surveysRouter.post("/consent/verify", consentOtpLimit, async (req, res) => {
   const { mobile: phone, otp } = parse(consentVerifyBody, req.body)
-  const requestId = await checkOtp(phone, otp)
-  await consumeOtp(requestId)
+  await verifyAndConsumeOtp(phone, otp, "consent")
   res.json({ verified: true, maskedMobile: maskMobile(phone) })
 })
 
+/** Uploads one compressed binary survey photo to sharded storage and returns its photoKey. */
+surveysRouter.post(
+  "/photos",
+  express.raw({
+    type: ["image/jpeg", "image/jpg", "image/png", "image/webp"],
+    limit: config.maxPhotoBytes,
+  }),
+  async (req, res) => {
+    const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0)
+    const saved = await savePhotoBuffer(buf)
+    res.status(201).json(saved)
+  },
+)
+
 surveysRouter.post("/", async (req, res) => {
-  const result = await submitSurvey(req.body, currentUser(res))
-  invalidateVillageStats()
+  const user = currentUser(res)
+  const result = await submitSurvey(req.body, user)
   await audit(req, {
     action: "सर्वे जमा",
     details: `${result.hhCode} • ${result.name} (${result.created ? "नया परिवार" : "अपडेट"})`,
     entityType: "household",
     entityId: result.hhCode,
   })
-  // After the survey is saved: ask the Didi on her phone about the scheme that fits her best.
-  // A failure here must never fail the survey itself.
-  await askAboutBestScheme(result.hhCode, { askedBy: currentUser(res).id }).catch((error) =>
-    console.error("scheme suggestion:", error),
-  )
   res.status(201).json({ ...result, submittedAt: formatDate(nowIst(), true) })
+  // After the response is sent: ask the Didi on her phone about the best-fit scheme
+  // without holding the surveyor's HTTP connection open.
+  setImmediate(() => {
+    void askAboutBestScheme(result.hhCode, { askedBy: user.id }).catch((error) =>
+      console.error("scheme suggestion:", error),
+    )
+  })
 })
 
 const villageCode = z

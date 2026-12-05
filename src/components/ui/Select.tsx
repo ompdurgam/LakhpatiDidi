@@ -1,4 +1,4 @@
-import { useContext } from "react"
+import { useContext, useEffect } from "react"
 
 import { SurveyDraftContext, useDraftKey } from "@/components/ui/draft"
 import { useTr } from "@/i18n/tr"
@@ -15,7 +15,9 @@ export function SelectControl({
   const tr = useTr()
   const draft = useContext(SurveyDraftContext)
   const key = useDraftKey(label)
-  if (draft && draft[key] === undefined) draft[key] = value
+  useEffect(() => {
+    if (draft && draft[key] === undefined) draft[key] = value
+  }, [draft, key, value])
   return (
     <label className="text-control">
       <span>{tr(label)}</span>

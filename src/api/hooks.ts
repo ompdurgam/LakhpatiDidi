@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { useCallback } from "react"
+import { useCallback, useMemo } from "react"
 
 import { useSession } from "@/stores/session"
 
@@ -80,19 +80,21 @@ export function useData() {
 export function useResource<T>(path: string | null) {
   const client = useQueryClient()
   const signedIn = useSignedIn()
-  const key = queryKeys.resource(path ?? "")
+  const key = useMemo(() => queryKeys.resource(path ?? ""), [path])
   const query = useQuery({
     queryKey: key,
     queryFn: () => api<T>(path!),
     enabled: Boolean(path) && signedIn,
   })
+  const reload = useCallback(async () => {
+    await query.refetch()
+  }, [query])
+  const setData = useCallback((value: T) => client.setQueryData(key, value), [client, key])
   return {
     data: (query.data ?? null) as T | null,
     error: query.error?.message ?? "",
     loading: query.isFetching,
-    reload: async () => {
-      await query.refetch()
-    },
-    setData: (value: T) => client.setQueryData(key, value),
+    reload,
+    setData,
   }
 }

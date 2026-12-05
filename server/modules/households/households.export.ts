@@ -5,6 +5,7 @@ import type { Response } from "express"
 import type { Connection as CallbackConnection } from "mysql2"
 
 import { pool } from "../../db/pool.ts"
+import { today } from "../../shared/format.ts"
 import type { Row, SessionUser } from "../../shared/types.ts"
 import { sessionCondition } from "../auth/assignments.ts"
 import { categoryHi, lifecycleHi, type LifecycleStatus } from "./households.labels.ts"
@@ -42,7 +43,7 @@ const COLUMNS: { header: string; key: string; width: number }[] = [
 /** Streams the workbook to the response; returns once it is fully written. */
 export async function exportHouseholds(user: SessionUser, res: Response) {
   const area = await sessionCondition(user)
-  const date = new Date().toISOString().slice(0, 10)
+  const date = today()
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
   res.setHeader("Content-Disposition", `attachment; filename="PLD-Didis-${date}.xlsx"`)
 
@@ -77,6 +78,9 @@ export async function exportHouseholds(user: SessionUser, res: Response) {
     await new Promise<void>((resolve, reject) => {
       const raw = conn.connection as unknown as CallbackConnection
       const stream = raw.query(sql, area?.params ?? []).stream()
+      let count = 0
+      const onDrain = () => stream.resume()
+      res.on("drain", onDrain)
       stream.on("data", (r: Row) => {
         const surveyed = r.surveyed_at !== null
         sheet
@@ -93,9 +97,18 @@ export async function exportHouseholds(user: SessionUser, res: Response) {
               : "सर्वे बाकी",
           })
           .commit()
+        count += 1
+        // Apply backpressure when the HTTP socket buffer is saturated.
+        if (count % 500 === 0 && res.writableNeedDrain) stream.pause()
       })
-      stream.on("end", resolve)
-      stream.on("error", reject)
+      stream.on("end", () => {
+        res.off("drain", onDrain)
+        resolve()
+      })
+      stream.on("error", (err) => {
+        res.off("drain", onDrain)
+        reject(err)
+      })
     })
   } finally {
     conn.release()

@@ -147,27 +147,42 @@ async function sendDue() {
 async function sweepOverdue() {
   const overdue = await query<Row>(
     `SELECT id, sla_due_on FROM tbl_applications
-     WHERE status IN (?) AND sla_due_on < CURDATE()`,
+     WHERE status IN (?) AND sla_due_on < CURDATE()
+     LIMIT 500`,
     [OPEN_STATUSES],
   )
-  for (const app of overdue) {
-    const due = String(app.sla_due_on).slice(0, 10)
-    await transaction((db) =>
-      notifyApplication(
-        app.id,
-        "overdue",
-        { dedupeKey: `application:${app.id}:overdue:${due}` },
-        db,
-      ),
+  for (let i = 0; i < overdue.length; i += 10) {
+    await Promise.allSettled(
+      overdue.slice(i, i + 10).map((app) => {
+        const due = String(app.sla_due_on).slice(0, 10)
+        return transaction((db) =>
+          notifyApplication(
+            app.id,
+            "overdue",
+            { dedupeKey: `application:${app.id}:overdue:${due}` },
+            db,
+          ),
+        )
+      }),
     )
   }
 }
 
+async function pruneBatched(sql: string) {
+  for (;;) {
+    const res = await exec(sql)
+    if (res.affectedRows < 5000) break
+  }
+}
+
 async function prune() {
-  await exec("DELETE FROM tbl_notifications WHERE created_at < NOW() - INTERVAL 180 DAY")
-  await exec(
-    `DELETE FROM tbl_notification_deliveries
-     WHERE status <> 'pending' AND created_at < NOW() - INTERVAL 30 DAY`,
+  await pruneBatched("DELETE FROM tbl_notifications WHERE created_at < NOW() - INTERVAL 180 DAY LIMIT 5000")
+  await pruneBatched(
+    "DELETE FROM tbl_notification_deliveries WHERE status <> 'pending' AND created_at < NOW() - INTERVAL 30 DAY LIMIT 5000",
+  )
+  await pruneBatched("DELETE FROM tbl_otp_requests WHERE expires_at < NOW() - INTERVAL 1 DAY LIMIT 5000")
+  await pruneBatched(
+    "DELETE FROM tbl_user_sessions WHERE (expires_at < NOW() OR revoked_at IS NOT NULL) AND created_at < NOW() - INTERVAL 7 DAY LIMIT 5000",
   )
 }
 

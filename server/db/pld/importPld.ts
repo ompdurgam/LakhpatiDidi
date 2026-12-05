@@ -36,13 +36,19 @@ async function main() {
 
   // 1. Geography — one transaction, so a failure adds no half-made places.
   const conn = await pool.getConnection()
-  await conn.beginTransaction()
-  const { places, how, created } = await resolvePlaces(conn, rows).catch(async (error) => {
+  let places: Awaited<ReturnType<typeof resolvePlaces>>["places"]
+  let how: Awaited<ReturnType<typeof resolvePlaces>>["how"]
+  let created: Awaited<ReturnType<typeof resolvePlaces>>["created"]
+  try {
+    await conn.beginTransaction()
+    ;({ places, how, created } = await resolvePlaces(conn, rows))
+    await conn.commit()
+  } catch (error) {
     await conn.rollback()
     throw error
-  })
-  await conn.commit()
-  conn.release()
+  } finally {
+    conn.release()
+  }
   const byHow = new Map<HowMatched, number>()
   for (const r of rows)
     byHow.set(how.get(placeKey(r))!, (byHow.get(how.get(placeKey(r))!) ?? 0) + 1)
@@ -112,6 +118,11 @@ async function main() {
          shg_id = VALUES(shg_id), social_category = VALUES(social_category), is_pld = 1`,
       [batch],
     ),
+  )
+  await pool.query(
+    `INSERT INTO tbl_sequences (name, next_val) VALUES ('hh_code', ?)
+     ON DUPLICATE KEY UPDATE next_val = GREATEST(next_val, VALUES(next_val))`,
+    [seq],
   )
   const added = rows.filter((r) => !existing.has(r.memberCode)).length
   console.log(`✓ ${households.length} Didis imported (${added} new), ${shgs.size} SHGs`)

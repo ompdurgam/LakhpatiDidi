@@ -1,3 +1,4 @@
+import { currentLanguage } from "@/i18n"
 import { useTr } from "@/i18n/tr"
 import { useSession } from "@/stores/session"
 
@@ -5,7 +6,7 @@ import { useSession } from "@/stores/session"
 export function useScope() {
   const tr = useTr()
   const scope = useSession((s) => s.user?.scope)
-  const english = document.documentElement.lang === "en"
+  const english = currentLanguage() === "en"
   const pick = (hi: string | null | undefined, en: string | null | undefined) =>
     (english ? en : hi) || hi || en || null
   const district = pick(scope?.districtHi, scope?.districtEn)

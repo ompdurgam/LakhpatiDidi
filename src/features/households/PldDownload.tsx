@@ -1,7 +1,7 @@
 import { useState } from "react"
 
+import { requestRaw } from "@/api/client"
 import { Icon } from "@/components/ui/Icon"
-import { currentLanguage } from "@/i18n"
 import { useTr } from "@/i18n/tr"
 import { useSession } from "@/stores/session"
 import { useUi } from "@/stores/ui"
@@ -16,7 +16,6 @@ const ALLOWED = new Set(["block", "district", "state", "admin"])
 export function PldDownload() {
   const tr = useTr()
   const role = useSession((s) => s.role)
-  const token = useSession((s) => s.token)
   const notify = useUi((s) => s.notify)
   const [busy, setBusy] = useState(false)
   const [received, setReceived] = useState(0)
@@ -26,12 +25,7 @@ export function PldDownload() {
     setBusy(true)
     setReceived(0)
     try {
-      const res = await fetch("/api/households/export", {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Accept-Language": currentLanguage(),
-        },
-      })
+      const res = await requestRaw("/households/export", {}, 300_000)
       if (!res.ok || !res.body) {
         const error = await res.json().catch(() => ({}))
         throw new Error(error.error ?? tr("डाउनलोड नहीं हो सका"))

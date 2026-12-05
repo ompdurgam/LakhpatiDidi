@@ -69,7 +69,7 @@ describe("SurveyReview photo and OTP consent", () => {
     await waitFor(() =>
       expect(container.querySelector("img.didi-photo-thumb")).toHaveAttribute(
         "src",
-        expect.stringMatching(/^data:image\/jpeg;base64,/),
+        expect.stringMatching(/^(data:image\/jpeg;base64,|blob:)/),
       ),
     )
 

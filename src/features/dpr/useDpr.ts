@@ -20,7 +20,13 @@ export type SaveBody = { step: number; items: CostItem[]; remarks: string; docum
 export function useDprActions(code: string, scheme: string) {
   const client = useQueryClient()
   const refresh = () => {
-    void client.invalidateQueries({ queryKey: ["resource"] })
+    void client.invalidateQueries({ queryKey: ["resource", dprPath(code, scheme)] })
+    void client.invalidateQueries({
+      predicate: (q) =>
+        q.queryKey[0] === "resource" &&
+        typeof q.queryKey[1] === "string" &&
+        q.queryKey[1].startsWith("/dpr?"),
+    })
     void client.invalidateQueries({ queryKey: ["applications"] })
   }
   const save = useMutation({

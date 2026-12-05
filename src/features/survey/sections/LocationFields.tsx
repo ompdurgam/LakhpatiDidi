@@ -25,7 +25,7 @@ export function LocationFields({
   const english = currentLanguage() === "en"
   const villages = useVillageOptions("").data ?? []
   const draft = useContext(SurveyDraftContext)
-  const [gps, setGps] = useState<string>()
+  const [gps, setGps] = useState<string>(() => draft?.GPS ?? "")
   const captureGps = () => {
     if (!navigator.geolocation) return onNotify(tr("इस डिवाइस पर GPS उपलब्ध नहीं"))
     navigator.geolocation.getCurrentPosition(

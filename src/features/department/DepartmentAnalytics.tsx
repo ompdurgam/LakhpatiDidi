@@ -1,27 +1,52 @@
+import { useMemo } from "react"
+
 import type { ApplicationRow } from "@/api/types"
+import { OPEN_STATUSES } from "@/features/applications/applicationStatus"
 import { num, pct } from "@/features/monitoring/format"
 import { useTr } from "@/i18n/tr"
 
-const OPEN = new Set(["submitted", "under_review", "info_requested"])
+const OPEN = new Set(OPEN_STATUSES)
 const SANCTIONED = new Set(["sanctioned", "delivered"])
 
 /** Scheme-wise funnel and pendency for one department, from its applications. */
 export function DepartmentAnalytics({ rows }: { rows: ApplicationRow[] }) {
   const tr = useTr()
-  const schemes = [...new Set(rows.map((r) => r.scheme))].map((scheme) => {
-    const of = rows.filter((r) => r.scheme === scheme)
-    return {
-      scheme,
-      received: of.length,
-      sanctioned: of.filter((r) => SANCTIONED.has(r.statusCode)).length,
-      delivered: of.filter((r) => r.statusCode === "delivered").length,
-      overdue: of.filter((r) => r.overdue).length,
+  const { schemes, open, avgPending, overdue, max } = useMemo(() => {
+    const byScheme = new Map<
+      string,
+      { scheme: string; received: number; sanctioned: number; delivered: number; overdue: number }
+    >()
+    const openRows: ApplicationRow[] = []
+    let openDays = 0
+    let overdueCount = 0
+    for (const r of rows) {
+      const entry = byScheme.get(r.scheme) ?? {
+        scheme: r.scheme,
+        received: 0,
+        sanctioned: 0,
+        delivered: 0,
+        overdue: 0,
+      }
+      entry.received += 1
+      if (SANCTIONED.has(r.statusCode)) entry.sanctioned += 1
+      if (r.statusCode === "delivered") entry.delivered += 1
+      if (r.overdue) entry.overdue += 1
+      byScheme.set(r.scheme, entry)
+      if (OPEN.has(r.statusCode)) {
+        openRows.push(r)
+        openDays += r.days
+        if (r.overdue) overdueCount += 1
+      }
     }
-  })
-  const open = rows.filter((r) => OPEN.has(r.statusCode))
-  const avgPending = open.length ? open.reduce((sum, r) => sum + r.days, 0) / open.length : 0
-  const overdue = open.filter((r) => r.overdue).length
-  const max = Math.max(1, ...schemes.map((s) => s.received))
+    const list = [...byScheme.values()]
+    return {
+      schemes: list,
+      open: openRows,
+      avgPending: openRows.length ? openDays / openRows.length : 0,
+      overdue: overdueCount,
+      max: Math.max(1, ...list.map((s) => s.received)),
+    }
+  }, [rows])
   return (
     <section className="analytics-grid department-analytics">
       <div className="card bar-chart">

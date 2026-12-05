@@ -26,7 +26,12 @@ export function Drawer({
   return (
     <>
       <div className="drawer-scrim" onClick={onClose} />
-      <aside className={className} role="dialog" aria-modal="true">
+      <aside
+        className={className}
+        role="dialog"
+        aria-modal="true"
+        aria-label={typeof title === "string" ? title : undefined}
+      >
         <div className="drawer-head">
           <div>
             {eyebrow && <span>{eyebrow}</span>}

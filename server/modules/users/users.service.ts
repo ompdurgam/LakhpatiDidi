@@ -3,12 +3,12 @@ import { badRequest, conflict, notFound } from "../../shared/errors.ts"
 import { formatDate } from "../../shared/format.ts"
 import { localizedName, msg } from "../../shared/i18n.ts"
 import { type Role, roleLabels, type Row } from "../../shared/types.ts"
-import { allAssignments } from "../auth/assignments.ts"
+import { assignmentsForUsers } from "../auth/assignments.ts"
 import { revokeUserSessions } from "../auth/auth.service.ts"
 import { type AssignmentInput, resolveAssignments, saveAssignments } from "./users.assignments.ts"
 
-/** Every account with full contact and placement details (admin screen). */
-export async function listUsers() {
+/** Staff and admin accounts with full contact and placement details (excludes 6.7L+ Didi beneficiary logins). */
+export async function listUsers(limit = 500) {
   const rows = await query<Row>(
     `SELECT u.id, u.name, u.mobile, u.role, u.designation, u.status, u.last_login_at, u.created_at,
             COALESCE(di.name_hi, bd.name_hi, vd.name_hi) AS district_hi,
@@ -25,10 +25,13 @@ export async function listUsers() {
      LEFT JOIN master_districts bd       ON bd.id = b.district_id
      LEFT JOIN master_districts di       ON di.id = u.district_id
      LEFT JOIN master_departments d      ON d.id  = u.department_id
-     ORDER BY FIELD(u.role, 'admin', 'state', 'district', 'department', 'block', 'field', 'didi'), u.name`,
+     WHERE u.role <> 'didi'
+     ORDER BY FIELD(u.role, 'admin', 'state', 'district', 'department', 'block', 'field'), u.name
+     LIMIT ?`,
+    [limit],
   )
   const name = (r: Row, prefix: string) => (r[`${prefix}_hi`] ? localizedName(r, prefix) : null)
-  const assignments = await allAssignments()
+  const assignments = await assignmentsForUsers(rows.map((r) => r.id as number))
   return rows.map((r) => ({
     id: r.id as number,
     name: r.name as string,

@@ -64,7 +64,7 @@ export function IncomeBaselineForm({
   const net = gross - cost
   const activeSources = entries.filter((entry) => entry.gross > 0).length
   const incomeQuarters = new Set(
-    entries.flatMap((entry) => (entry.gross > 0 ? normalizeQuarters(entry.months) : [])),
+    entries.flatMap((entry) => (entry.gross >= 5000 ? normalizeQuarters(entry.months) : [])),
   ).size
   const meter = lakhpatiMeterMetrics(net)
   return (

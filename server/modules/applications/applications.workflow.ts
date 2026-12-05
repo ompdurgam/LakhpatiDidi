@@ -5,7 +5,7 @@ import { z } from "zod"
 
 import type { Db } from "../../db/pool.ts"
 import { badRequest, conflict } from "../../shared/errors.ts"
-import { inr } from "../../shared/format.ts"
+import { inr, today } from "../../shared/format.ts"
 import { msg } from "../../shared/i18n.ts"
 import type { Row } from "../../shared/types.ts"
 import { isoDate, text } from "../../shared/validation.ts"
@@ -70,12 +70,9 @@ const amount = z
 
 const coordinate = z.coerce.number().finite().nullable().catch(null)
 
-/** Today in India (YYYY-MM-DD). */
-const todayIst = () => new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10)
-
 /** A recorded date can't be in the future or before the step it follows. */
 function checkDate(date: string, notBefore: unknown, before: string) {
-  if (date > todayIst()) throw badRequest(msg("भविष्य की तिथि दर्ज नहीं की जा सकती"))
+  if (date > today()) throw badRequest(msg("भविष्य की तिथि दर्ज नहीं की जा सकती"))
   const earliest = notBefore ? String(notBefore).slice(0, 10) : ""
   if (earliest && date < earliest)
     throw badRequest(

@@ -2,6 +2,7 @@ import { create } from "zustand"
 import { createJSONStorage, persist } from "zustand/middleware"
 
 import type { User } from "@/api/types"
+import { useUi } from "@/stores/ui"
 
 export type Role = "field" | "block" | "department" | "district" | "state" | "admin" | "didi"
 
@@ -30,7 +31,10 @@ export const useSession = create<SessionState>()(
       role: "block",
       signIn: (token, user, role) => set({ token, user, role }),
       setRole: (role) => set({ role }),
-      signOut: () => set({ token: null, user: null }),
+      signOut: () => {
+        useUi.getState().reset()
+        set({ token: null, user: null })
+      },
     }),
     {
       name: "ld.session",

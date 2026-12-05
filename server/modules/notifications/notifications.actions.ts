@@ -62,20 +62,23 @@ export function respondAsUser(userId: number, recipientId: number, answerId: str
 
 /** Answer from a phone notification button. The token is the only credential. */
 export function respondWithToken(token: string, answerId: string) {
+  const tokenHash = sha256(token)
   return transaction(async (db) => {
     const delivery = await one<Row>(
       `SELECT recipient_id FROM tbl_notification_deliveries
-       WHERE action_token_hash = ? AND created_at > NOW() - INTERVAL ${TOKEN_DAYS} DAY`,
-      [sha256(token)],
+       WHERE action_token_hash = ? AND created_at > NOW() - INTERVAL ${TOKEN_DAYS} DAY
+       FOR UPDATE`,
+      [tokenHash],
       db,
     )
     if (!delivery) throw notFound(msg("यह लिंक अब मान्य नहीं है"))
-    // Single use: the token can't answer again (or be replayed from a leaked push).
-    await exec(
+    // Single use: consume atomically and confirm exactly one row was updated.
+    const consumed = await exec(
       "UPDATE tbl_notification_deliveries SET action_token_hash = NULL WHERE action_token_hash = ?",
-      [sha256(token)],
+      [tokenHash],
       db,
     )
+    if (consumed.affectedRows !== 1) throw notFound(msg("यह लिंक अब मान्य नहीं है"))
     return answer(Number(delivery.recipient_id), answerId, "push", db)
   })
 }

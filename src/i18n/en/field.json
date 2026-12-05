@@ -70,6 +70,7 @@
   "आवेदन के लिए: {{dept}} • अपनी CRP से पूछें": "To apply: {{dept}} • ask your CRP",
   "आवेदन नहीं किया": "Not applied",
   "इंटरनेट नहीं — सर्वे फोन में सुरक्षित, नेटवर्क आते ही अपने आप भेजा जाएगा": "No internet — the survey is saved on the phone and will be sent automatically when the network returns",
+  "फोन स्टोरेज भरा है — कृपया इंटरनेट से जुड़कर पुनः प्रयास करें": "Phone storage is full — please connect to the internet and try again",
   "ऑफ़लाइन • सर्वे फोन में सहेजे जाएँगे ({{n}} बाकी)": "Offline • surveys will be saved on the phone ({{n}} waiting)",
   "नया शुरू करें": "Start fresh",
   "पिछले 12 महीने • CRP द्वारा दर्ज": "Last 12 months • recorded by your CRP",

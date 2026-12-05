@@ -5,16 +5,7 @@ import { PageSkeleton } from "@/components/ui/PageSkeleton"
 import { num, pct } from "@/features/monitoring/format"
 import { useOverview } from "@/features/monitoring/useOverview"
 import { useTr } from "@/i18n/tr"
-
-/** Downloads rows as a CSV file (Excel opens it; the BOM keeps Hindi readable). */
-function downloadCsv(fileName: string, header: string[], rows: (string | number)[][]) {
-  const escape = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`
-  const csv = [header, ...rows].map((r) => r.map(escape).join(",")).join("\r\n")
-  const url = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }))
-  const link = Object.assign(document.createElement("a"), { href: url, download: fileName })
-  link.click()
-  URL.revokeObjectURL(url)
-}
+import { downloadCsv } from "@/lib/csv"
 
 /** The block's monthly report, filled from live data, plus real exports. */
 export function BlockReports({ rows }: { rows: ApplicationRow[] }) {

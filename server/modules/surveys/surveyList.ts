@@ -3,6 +3,7 @@
 import { one, query } from "../../db/pool.ts"
 import type { Row, SessionUser } from "../../shared/types.ts"
 import { sessionCondition } from "../auth/assignments.ts"
+import { resolveStoredPhoto } from "./photoStorage.ts"
 
 export const PAGE_SIZE = 20
 
@@ -74,7 +75,7 @@ export async function listForSurvey(
 export async function householdForSurvey(user: SessionUser, code: string) {
   const area = await areaOf(user)
   const r = await one<Row>(
-    `SELECT h.hh_code, h.lokos_member_code, h.didi_name, h.guardian_name, h.age, h.mobile, h.didi_photo,
+    `SELECT h.hh_code, h.lokos_member_code, h.didi_name, h.guardian_name, h.age, h.mobile, h.photo_key, h.didi_photo,
             h.social_category, h.surveyed_at, d.name_hi AS district, b.name_hi AS block,
             gp.name_hi AS panchayat, v.name_hi AS village, s.name AS shg
      FROM tbl_households h ${PLACE_JOINS}
@@ -89,7 +90,7 @@ export async function householdForSurvey(user: SessionUser, code: string) {
     guardian: (r.guardian_name as string | null) ?? null,
     age: (r.age as number | null) ?? null,
     mobile: (r.mobile as string | null) ?? null,
-    photo: (r.didi_photo as string | null) ?? null,
+    photo: resolveStoredPhoto(r.photo_key, r.didi_photo),
     category: r.social_category as string,
     surveyed: r.surveyed_at !== null,
     district: r.district as string,

@@ -87,10 +87,17 @@ export async function getArea(level: GeoLevel, code: string) {
   const key = `${level}:${code}:${requestLang()}`
   let hit = shapeCache.get(key)
   if (!hit || Date.now() - hit.at > SHAPE_TTL_MS) {
-    if (shapeCache.size > 500) shapeCache.clear()
+    if (shapeCache.size >= 500) {
+      const oldest = shapeCache.keys().next().value
+      if (oldest !== undefined) shapeCache.delete(oldest)
+    }
     hit = { at: Date.now(), value: loadAreaShape(level, code) }
     shapeCache.set(key, hit)
     hit.value.catch(() => shapeCache.delete(key))
+  } else {
+    // Refresh LRU order
+    shapeCache.delete(key)
+    shapeCache.set(key, hit)
   }
   const [shape, stats] = await Promise.all([hit.value, villageStats()])
   const field = STATS_KEY[shape.childLevel]!

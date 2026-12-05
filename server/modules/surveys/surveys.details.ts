@@ -4,6 +4,7 @@
 import type { PoolConnection } from "mysql2/promise"
 
 import { type Db, exec, query } from "../../db/pool.ts"
+import { today } from "../../shared/format.ts"
 import type { Row } from "../../shared/types.ts"
 import type { IncomeEntry } from "./surveys.schemas.ts"
 
@@ -75,36 +76,49 @@ async function saveIncomeSources(
     reported.length ? [householdId, fy, reported.map((e) => e.name)] : [householdId, fy],
     db,
   )
-  for (const e of reported)
-    await exec(
-      `INSERT INTO tbl_household_income_sources
-         (household_id, survey_id, source_name, months_active, gross_income, cost, financial_year)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE survey_id = VALUES(survey_id), months_active = VALUES(months_active),
-         gross_income = VALUES(gross_income), cost = VALUES(cost)`,
-      [householdId, surveyId, e.name, e.months.join(","), amount(e.gross), amount(e.cost), fy],
-      db,
-    )
+  if (!reported.length) return
+  await exec(
+    `INSERT INTO tbl_household_income_sources
+       (household_id, survey_id, source_name, months_active, gross_income, cost, financial_year)
+     VALUES ?
+     ON DUPLICATE KEY UPDATE survey_id = VALUES(survey_id), months_active = VALUES(months_active),
+       gross_income = VALUES(gross_income), cost = VALUES(cost)`,
+    [
+      reported.map((e) => [
+        householdId,
+        surveyId,
+        e.name,
+        e.months.join(","),
+        amount(e.gross),
+        amount(e.cost),
+        fy,
+      ]),
+    ],
+    db,
+  )
 }
 
 /** The household's loans as of this survey (replaces the previous survey's). */
 async function saveLoans(db: PoolConnection, householdId: number, loans: Loan[]) {
   await exec("DELETE FROM tbl_household_loans WHERE household_id = ?", [householdId], db)
-  for (const loan of loans.filter((l) => l.taken === "हाँ" && amount(l.principal) > 0))
-    await exec(
-      `INSERT INTO tbl_household_loans
-         (household_id, lender_type, principal, interest_rate_pa, outstanding, purpose)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [
-        householdId,
-        LENDER[loan.source] ?? "other",
-        amount(loan.principal),
-        Math.min(999, amount(loan.rate)),
-        amount(loan.outstanding),
-        String(loan.purpose ?? "").slice(0, 150) || null,
-      ],
-      db,
-    )
+  const rows = loans
+    .filter((l) => l.taken === "हाँ" && amount(l.principal) > 0)
+    .map((loan) => [
+      householdId,
+      LENDER[loan.source] ?? "other",
+      amount(loan.principal),
+      Math.min(999, amount(loan.rate)),
+      amount(loan.outstanding),
+      String(loan.purpose ?? "").slice(0, 150) || null,
+    ])
+  if (!rows.length) return
+  await exec(
+    `INSERT INTO tbl_household_loans
+       (household_id, lender_type, principal, interest_rate_pa, outstanding, purpose)
+     VALUES ?`,
+    [rows],
+    db,
+  )
 }
 
 /**
@@ -125,26 +139,33 @@ export async function saveEntitlementGaps(
     db,
   )
   const idOf = new Map(schemes.map((s) => [s.name_hi as string, s.id as number]))
+  const toClose: number[] = []
+  const toOpen: [number, number, string][] = []
   for (const { scheme, status } of answers) {
     const schemeId = idOf.get(scheme)
     if (!schemeId) continue
-    if (status === "प्राप्त")
-      await exec(
-        `UPDATE tbl_entitlement_gaps SET status = 'closed', closed_on = CURDATE()
-         WHERE household_id = ? AND scheme_id = ? AND status = 'open'`,
-        [householdId, schemeId],
-        db,
-      )
-    else
-      await exec(
-        `INSERT INTO tbl_entitlement_gaps (household_id, scheme_id, status, identified_on)
-         VALUES (?, ?, 'open', CURDATE())
-         ON DUPLICATE KEY UPDATE
-           identified_on = IF(status = 'open', identified_on, CURDATE()),
-           status = 'open', closed_on = NULL`,
-        [householdId, schemeId],
-        db,
-      )
+    if (status === "प्राप्त") toClose.push(schemeId)
+    else toOpen.push([householdId, schemeId, "open"])
+  }
+  if (toClose.length) {
+    await exec(
+      `UPDATE tbl_entitlement_gaps SET status = 'closed', closed_on = CURDATE()
+       WHERE household_id = ? AND scheme_id IN (?) AND status = 'open'`,
+      [householdId, toClose],
+      db,
+    )
+  }
+  if (toOpen.length) {
+    const openedOn = today()
+    await exec(
+      `INSERT INTO tbl_entitlement_gaps (household_id, scheme_id, status, identified_on)
+       VALUES ?
+       ON DUPLICATE KEY UPDATE
+         identified_on = IF(status = 'open', identified_on, VALUES(identified_on)),
+         status = 'open', closed_on = NULL`,
+      [toOpen.map(([hhId, schemeId, st]) => [hhId, schemeId, st, openedOn])],
+      db,
+    )
   }
 }
 

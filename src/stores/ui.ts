@@ -13,6 +13,7 @@ type UiState = {
   setQuery: (query: string) => void
   setMenuOpen: (open: boolean) => void
   openApplication: (row: ApplicationRow | null) => void
+  reset: () => void
 }
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined
@@ -31,4 +32,8 @@ export const useUi = create<UiState>()((set) => ({
   setQuery: (query) => set({ query }),
   setMenuOpen: (menuOpen) => set({ menuOpen }),
   openApplication: (selectedApplication) => set({ selectedApplication }),
+  reset: () => {
+    clearTimeout(toastTimer)
+    set({ toast: "", query: "", menuOpen: false, selectedApplication: null })
+  },
 }))

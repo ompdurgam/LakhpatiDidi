@@ -29,7 +29,12 @@ export function Modal({
   return (
     <>
       <div className={scrimClassName} onClick={onClose} />
-      <div className={className} role="dialog" aria-modal="true">
+      <div
+        className={className}
+        role="dialog"
+        aria-modal="true"
+        aria-label={typeof title === "string" ? title : undefined}
+      >
         <div className="consent-modal-head">
           <div>
             {eyebrow && <span>{eyebrow}</span>}

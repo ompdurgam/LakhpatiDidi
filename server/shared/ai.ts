@@ -91,6 +91,27 @@ export async function getPublicAiSettings(): Promise<PublicAiSettings> {
   }
 }
 
+function validateLocalEndpoint(raw: string): string {
+  try {
+    const parsed = new URL(raw)
+    if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("protocol")
+    const host = parsed.hostname.toLowerCase()
+    const allowPrivate = process.env.LOCAL_LLM_ALLOW_PRIVATE === "true"
+    const isBlockedMeta =
+      host === "169.254.169.254" ||
+      host.startsWith("169.254.") ||
+      host === "metadata.google.internal" ||
+      host === "0.0.0.0"
+    const isPrivateNonLoopback =
+      !allowPrivate &&
+      (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host) || host.endsWith(".internal"))
+    if (isBlockedMeta || isPrivateNonLoopback) throw new Error("host")
+    return raw
+  } catch {
+    throw badRequest(msg("मान्य Local LLM URL दर्ज करें"))
+  }
+}
+
 export async function saveAiSettings(
   input: {
     provider: AiProvider
@@ -106,14 +127,7 @@ export async function saveAiSettings(
   const model = input.model?.trim() || DEFAULT_MODELS[input.provider]
   const localEndpoint =
     input.localEndpoint?.trim() || current.localEndpoint || DEFAULT_LOCAL_ENDPOINT
-  if (input.provider === "local") {
-    try {
-      const parsed = new URL(localEndpoint)
-      if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("protocol")
-    } catch {
-      throw badRequest(msg("मान्य Local LLM URL दर्ज करें"))
-    }
-  }
+  if (input.provider === "local") validateLocalEndpoint(localEndpoint)
   const nextKey = input.clearApiKey
     ? null
     : input.apiKey?.trim()
@@ -297,6 +311,7 @@ export async function testAiConnection(override?: Partial<AiSettings>) {
     apiKey: override?.apiKey?.trim() || current.apiKey,
     enabled: true,
   }
+  if (effective.provider === "local") validateLocalEndpoint(effective.localEndpoint)
   const res = await generateAiText(
     {
       system: "Reply with a short OK confirmation.",

@@ -1,5 +1,6 @@
 import type { HouseholdRow } from "@/api/types"
 import { translate as tr } from "@/i18n/tr"
+import { buildCsv, downloadCsv } from "@/lib/csv"
 
 const columns: [string, (r: HouseholdRow) => string | number][] = [
   ["HH ID", (r) => r.id],
@@ -16,25 +17,21 @@ const columns: [string, (r: HouseholdRow) => string | number][] = [
   ["स्थिति", (r) => r.status],
 ]
 
-const quote = (cell: string | number) => `"${String(cell).replace(/"/g, '""')}"`
-
 /** CSV text (quoted, comma-separated) for the household register; headers follow the UI language. */
 export function householdsToCsv(rows: HouseholdRow[]) {
-  return [
+  return buildCsv(
     columns.map(([header]) => tr(header)),
-    ...rows.map((r) => columns.map(([, get]) => get(r))),
-  ]
-    .map((line) => line.map(quote).join(","))
-    .join("\n")
+    rows.map((r) => columns.map(([, get]) => get(r))),
+    "\n",
+  )
 }
 
 /** Downloads the CSV; the BOM makes Excel read the Hindi text as UTF-8. */
 export function downloadHouseholdsCsv(rows: HouseholdRow[]) {
-  const link = document.createElement("a")
-  link.href = URL.createObjectURL(
-    new Blob(["﻿" + householdsToCsv(rows)], { type: "text/csv;charset=utf-8" }),
+  downloadCsv(
+    `households-${new Date().toISOString().slice(0, 10)}.csv`,
+    columns.map(([header]) => tr(header)),
+    rows.map((r) => columns.map(([, get]) => get(r))),
+    "\n",
   )
-  link.download = `households-${new Date().toISOString().slice(0, 10)}.csv`
-  link.click()
-  URL.revokeObjectURL(link.href)
 }

@@ -1,11 +1,11 @@
 import { Suspense, useEffect } from "react"
 import { Outlet } from "react-router"
 
-import { useData } from "@/api/hooks"
-import { Icon } from "@/components/ui/Icon"
+import { ErrorBoundary } from "@/components/ui/ErrorBoundary"
 import { PageSkeleton } from "@/components/ui/PageSkeleton"
 import { Toast } from "@/components/ui/Toast"
 import { ApplicationDrawer } from "@/features/applications/ApplicationDrawer"
+import { useTr } from "@/i18n/tr"
 import { useSession } from "@/stores/session"
 import { useUi } from "@/stores/ui"
 
@@ -16,7 +16,7 @@ import { Sidebar } from "./Sidebar"
 
 /** Sidebar + header frame around every signed-in page. */
 export function AppShell() {
-  const { error } = useData()
+  const tr = useTr()
   const role = useSession((s) => s.role)
   const selected = useUi((s) => s.selectedApplication)
   const openApplication = useUi((s) => s.openApplication)
@@ -31,14 +31,14 @@ export function AppShell() {
       <Sidebar />
       <main>
         <Header />
-        {error && (
-          <div className="api-banner" role="alert">
-            <Icon name="alert" size={16} /> {error}
-          </div>
-        )}
-        <Suspense fallback={<PageSkeleton />}>
-          <Outlet />
-        </Suspense>
+        <ErrorBoundary
+          fallbackMessage={tr("इस पेज को लोड करने में त्रुटि हुई।")}
+          retryLabel={tr("पुनः प्रयास करें")}
+        >
+          <Suspense fallback={<PageSkeleton />}>
+            <Outlet />
+          </Suspense>
+        </ErrorBoundary>
       </main>
       {selected && (
         <ApplicationDrawer item={selected} role={role} onClose={closeDrawer} onNotify={notify} />

@@ -6,7 +6,12 @@ import { Icon } from "@/components/ui/Icon"
 import type { IncomeEntry } from "@/features/survey/types"
 import { useTr } from "@/i18n/tr"
 import { lakhpatiMeterMetrics } from "@/lib/lakhpatiMeter"
-import { captureVideoFrame, compressImageFile, formatPhotoTimestamp } from "@/lib/photoCapture"
+import {
+  captureVideoBlob,
+  compressImageBlob,
+  createPreviewUrl,
+  formatPhotoTimestamp,
+} from "@/lib/photoCapture"
 import { useSession } from "@/stores/session"
 
 /** Income-baseline (section B) sources each livelihood section (E–K, by step index) covers. */
@@ -36,7 +41,7 @@ export function SurveyReview({
   incomeEntries: IncomeEntry[]
   photo?: string
   photoAt?: string
-  onPhotoChange?: (photo: string, photoAt: string) => void
+  onPhotoChange?: (photo: string, photoAt: string, photoBlob?: Blob) => void
   onSubmit: (consentMethod: string) => void
 }) {
   const tr = useTr()
@@ -61,15 +66,26 @@ export function SurveyReview({
   const [timer, setTimer] = useState(0)
   const photo = controlledPhoto ?? localPhoto
   const photoAt = controlledPhotoAt ?? localPhotoAt
-  const savePhoto = (nextPhoto: string) => {
+  const ownedBlobUrlRef = useRef<string | null>(null)
+  const savePhoto = (nextPhoto: string, blob?: Blob) => {
     const at = formatPhotoTimestamp()
     setPhotoError("")
-    if (onPhotoChange) onPhotoChange(nextPhoto, at)
+    if (ownedBlobUrlRef.current && ownedBlobUrlRef.current !== nextPhoto) {
+      URL.revokeObjectURL(ownedBlobUrlRef.current)
+    }
+    ownedBlobUrlRef.current = nextPhoto.startsWith("blob:") ? nextPhoto : null
+    if (onPhotoChange) onPhotoChange(nextPhoto, at, blob)
     else {
       setLocalPhoto(nextPhoto)
       setLocalPhotoAt(at)
     }
   }
+  useEffect(
+    () => () => {
+      if (ownedBlobUrlRef.current) URL.revokeObjectURL(ownedBlobUrlRef.current)
+    },
+    [],
+  )
   const stopCamera = () => {
     streamRef.current?.getTracks().forEach((track) => track.stop())
     streamRef.current = null
@@ -111,15 +127,17 @@ export function SurveyReview({
     event.target.value = ""
     if (!file) return
     try {
-      savePhoto(await compressImageFile(file))
+      const blob = await compressImageBlob(file)
+      savePhoto(await createPreviewUrl(blob), blob)
     } catch {
       setPhotoError(tr("कृपया मान्य फोटो चुनें"))
     }
   }
-  const takeSnapshot = () => {
+  const takeSnapshot = async () => {
     if (!videoRef.current) return
     try {
-      savePhoto(captureVideoFrame(videoRef.current))
+      const blob = await captureVideoBlob(videoRef.current)
+      savePhoto(await createPreviewUrl(blob), blob)
       stopCamera()
     } catch {
       stopCamera()
@@ -348,7 +366,7 @@ export function SurveyReview({
           <div className="camera-preview">
             <video ref={videoRef} autoPlay playsInline muted />
             <div className="camera-actions">
-              <button type="button" className="primary" onClick={takeSnapshot}>
+              <button type="button" className="primary" onClick={() => void takeSnapshot()}>
                 {tr("फोटो लें")}
               </button>
               <button

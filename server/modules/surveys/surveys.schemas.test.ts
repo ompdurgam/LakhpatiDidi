@@ -37,6 +37,13 @@ describe("survey photo validation", () => {
     expect(surveyBody.parse({ photo: null }).photo).toBeUndefined()
   })
 
+  it("accepts valid sharded photoKey and rejects invalid keys", () => {
+    const key = "ab/cd/12345678-1234-4123-8123-1234567890ab.jpg"
+    expect(surveyBody.parse({ photoKey: key }).photoKey).toBe(key)
+    expect(surveyBody.parse({ photoKey: "" }).photoKey).toBeUndefined()
+    expect(() => surveyBody.parse({ photoKey: "../evil.jpg" })).toThrow()
+  })
+
   it("rejects non-image photo payloads", () => {
     expect(() => surveyBody.parse({ photo: "not-an-image" })).toThrow()
     expect(() => surveyBody.parse({ photo: "data:text/plain;base64,SGVsbG8=" })).toThrow()

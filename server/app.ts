@@ -12,6 +12,13 @@ import { languageMiddleware } from "./shared/i18n.ts"
 export function createApp() {
   const app = express()
   app.set("trust proxy", "loopback")
+  app.disable("x-powered-by")
+  app.use((_req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff")
+    res.setHeader("X-Frame-Options", "SAMEORIGIN")
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin")
+    next()
+  })
   // Gzip JSON and the built app: map boundaries shrink to about a fifth on slow phone networks.
   app.use(compression())
   app.use(express.json({ limit: config.jsonLimit }))

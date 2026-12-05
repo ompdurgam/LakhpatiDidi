@@ -124,7 +124,7 @@ export function ApplicationActionForm({
   return (
     <section className={`drawer-section action-form ${action}`}>
       <div className="drawer-section-title">
-        <h4>{labels[action][0]}</h4>
+        <h4>{tr(labels[action][0])}</h4>
         <button onClick={onCancel} aria-label={tr("बंद करें")}>
           <Icon name="close" size={14} />
         </button>

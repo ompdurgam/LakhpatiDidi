@@ -112,6 +112,18 @@ async function fixtures() {
     await db.query("COMMIT")
     console.log(`● loaded ${file}`)
   }
+  await db.query(
+    `INSERT INTO tbl_sequences (name, next_val)
+     SELECT 'hh_code', COALESCE(MAX(CAST(SUBSTRING_INDEX(hh_code, '-', -1) AS UNSIGNED)), 0)
+     FROM tbl_households
+     ON DUPLICATE KEY UPDATE next_val = GREATEST(next_val, VALUES(next_val))`,
+  )
+  await db.query(
+    `INSERT INTO tbl_sequences (name, next_val)
+     SELECT 'app_code', COALESCE(MAX(CAST(SUBSTRING(app_code, 5) AS UNSIGNED)), 260000)
+     FROM tbl_applications
+     ON DUPLICATE KEY UPDATE next_val = GREATEST(next_val, VALUES(next_val))`,
+  )
   await db.end()
 }
 
