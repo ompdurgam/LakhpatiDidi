@@ -144,16 +144,7 @@ export const insertEventsBatch = (events: NewEvent[], db?: Db) =>
         `INSERT INTO tbl_application_events
            (application_id, event_type, from_status, to_status, note, actor_user_id)
          VALUES ?`,
-        [
-          events.map((e) => [
-            e.applicationId,
-            e.type,
-            e.fromStatus,
-            e.toStatus,
-            e.note,
-            e.actorId,
-          ]),
-        ],
+        [events.map((e) => [e.applicationId, e.type, e.fromStatus, e.toStatus, e.note, e.actorId])],
         db,
       )
     : Promise.resolve()

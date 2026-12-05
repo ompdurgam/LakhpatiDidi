@@ -13,10 +13,13 @@ export function rateLimit(opts: {
   keyFn?: (req: Request, res: Response) => string
 }) {
   const buckets = new Map<string, Bucket>()
-  const cleanup = setInterval(() => {
-    const now = Date.now()
-    for (const [k, b] of buckets) if (b.resetAt <= now) buckets.delete(k)
-  }, Math.max(opts.windowMs, 60_000))
+  const cleanup = setInterval(
+    () => {
+      const now = Date.now()
+      for (const [k, b] of buckets) if (b.resetAt <= now) buckets.delete(k)
+    },
+    Math.max(opts.windowMs, 60_000),
+  )
   cleanup.unref?.()
 
   return (req: Request, res: Response, next: NextFunction) => {

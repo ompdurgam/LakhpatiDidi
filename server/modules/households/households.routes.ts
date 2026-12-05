@@ -16,11 +16,7 @@ import { exportHouseholds } from "./households.export.ts"
 import { categoryHi, lifecycleHi, type LifecycleStatus } from "./households.labels.ts"
 import { addMonthlyIncome, getTracker } from "./households.tracker.ts"
 
-const toHouseholdRow = (
-  r: Row,
-  openApps: Map<number, number>,
-  openGaps: Map<number, number>,
-) => ({
+const toHouseholdRow = (r: Row, openApps: Map<number, number>, openGaps: Map<number, number>) => ({
   id: r.hh_code,
   name: localized(r, "didi_name"),
   initials: initials(r.didi_name_en, r.didi_name),

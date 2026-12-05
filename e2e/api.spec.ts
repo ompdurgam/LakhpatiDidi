@@ -5,6 +5,7 @@ import { type APIRequestContext, expect, test } from "@playwright/test"
 test.describe.configure({ mode: "serial" })
 
 const BLOCK_MANAGER = "9826143412"
+const TODAY_IST = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10)
 
 async function signIn(request: APIRequestContext, mobile = BLOCK_MANAGER) {
   const otp = await (await request.post("/api/auth/otp", { data: { mobile } })).json()
@@ -77,27 +78,27 @@ test.describe("applications", () => {
     const tooHigh = await post(request, url, {
       action: "sanction",
       orderNo: "F/1",
-      date: "2026-11-05",
+      date: TODAY_IST,
       amount: 999999,
     })
     expect(tooHigh.status()).toBe(400)
     const ok = await post(request, url, {
       action: "sanction",
       orderNo: "FISH/JGD/2026/284",
-      date: "2026-11-05",
+      date: TODAY_IST,
       amount: "40,800",
     })
     expect((await ok.json()).message).toBe("स्वीकृति आदेश दर्ज हुआ")
     const again = await post(request, url, {
       action: "sanction",
       orderNo: "x",
-      date: "2026-11-05",
+      date: TODAY_IST,
       amount: 1,
     })
     expect(again.status()).toBe(409)
     const delivered = await post(request, url, {
       action: "deliver",
-      date: "2026-11-05",
+      date: TODAY_IST,
       asset: "नाव + जाल",
       lat: 19.07,
       lng: 82.0,
@@ -111,7 +112,7 @@ test.describe("applications", () => {
   test("enforces the workflow", async ({ request }) => {
     const deliver = await post(request, "/api/applications/APP-260119/actions", {
       action: "deliver",
-      date: "2026-11-05",
+      date: TODAY_IST,
       asset: "x",
     })
     expect(deliver.status()).toBe(409)
@@ -136,13 +137,14 @@ test.describe("applications", () => {
     )
   })
 
-  test("bulk sanction skips closed applications", async ({ request }) => {
+  test("bulk sanction skips closed and out-of-area applications", async ({ request }) => {
     const res = await post(request, "/api/applications/bulk-sanction", {
-      codes: ["APP-260181", "APP-260119", "APP-260190"],
+      // APP-260150 & APP-260190 are open in JGD; APP-260119 is rejected; APP-260181 is in BKD (out of scope).
+      codes: ["APP-260150", "APP-260119", "APP-260190", "APP-260181"],
     })
     expect(await res.json()).toEqual({
-      sanctioned: ["APP-260181", "APP-260190"],
-      skipped: ["APP-260119"],
+      sanctioned: ["APP-260150", "APP-260190"],
+      skipped: ["APP-260119", "APP-260181"],
     })
   })
 

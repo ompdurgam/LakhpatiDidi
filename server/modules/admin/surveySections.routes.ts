@@ -26,25 +26,26 @@ surveySectionsRouter.patch(
   requireRole("admin", "state", "district", "block"),
   async (req, res) => {
     const code = String(req.params.code)
-  const { enabled } = parse(z.object({ enabled: z.unknown().transform(Boolean) }), req.body)
-  if (code === LOCKED_SECTION && !enabled)
-    throw badRequest(msg("पहचान सेक्शन (A) बंद नहीं किया जा सकता"))
-  const section = await one<Row>("SELECT name_hi FROM master_survey_sections WHERE code = ?", [
-    code,
-  ])
-  if (!section) throw notFound(msg("सेक्शन नहीं मिला"))
-  await exec("UPDATE master_survey_sections SET is_enabled = ? WHERE code = ?", [enabled, code])
-  // The audit log keeps the Hindi record; the response follows the request language.
-  const record = `${code} ${section.name_hi} सेक्शन ${enabled ? "चालू" : "बंद"} किया`
-  await audit(req, {
-    action: "फॉर्म सेटिंग",
-    details: record,
-    entityType: "survey",
-    entityId: code,
-  })
-  res.json({
-    message: enabled
-      ? msg("{{code}} {{name}} सेक्शन चालू किया", { code, name: msg(section.name_hi) })
-      : msg("{{code}} {{name}} सेक्शन बंद किया", { code, name: msg(section.name_hi) }),
-  })
-})
+    const { enabled } = parse(z.object({ enabled: z.unknown().transform(Boolean) }), req.body)
+    if (code === LOCKED_SECTION && !enabled)
+      throw badRequest(msg("पहचान सेक्शन (A) बंद नहीं किया जा सकता"))
+    const section = await one<Row>("SELECT name_hi FROM master_survey_sections WHERE code = ?", [
+      code,
+    ])
+    if (!section) throw notFound(msg("सेक्शन नहीं मिला"))
+    await exec("UPDATE master_survey_sections SET is_enabled = ? WHERE code = ?", [enabled, code])
+    // The audit log keeps the Hindi record; the response follows the request language.
+    const record = `${code} ${section.name_hi} सेक्शन ${enabled ? "चालू" : "बंद"} किया`
+    await audit(req, {
+      action: "फॉर्म सेटिंग",
+      details: record,
+      entityType: "survey",
+      entityId: code,
+    })
+    res.json({
+      message: enabled
+        ? msg("{{code}} {{name}} सेक्शन चालू किया", { code, name: msg(section.name_hi) })
+        : msg("{{code}} {{name}} सेक्शन बंद किया", { code, name: msg(section.name_hi) }),
+    })
+  },
+)

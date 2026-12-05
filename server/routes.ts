@@ -78,7 +78,11 @@ export function apiRouter() {
   api.use("/survey-sections", surveySectionsRouter)
   api.use("/audit-logs", requireRole("admin", "state", "district", "block"), auditLogsRouter)
   api.use("/schemes", schemesRouter)
-  api.use("/officer-mappings", requireRole("admin", "state", "district", "block"), officerMappingsRouter)
+  api.use(
+    "/officer-mappings",
+    requireRole("admin", "state", "district", "block"),
+    officerMappingsRouter,
+  )
   api.use("/village-profiles", villageProfilesRouter)
   api.use("/broadcasts", broadcastsRouter)
 

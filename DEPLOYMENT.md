@@ -34,14 +34,14 @@
 
 ## 1. Prerequisites
 
-| Requirement | Version / Notes |
-|-------------|----------------|
-| Ubuntu | 22.04 LTS or 24.04 LTS |
-| RAM | 2 GB minimum |
-| Disk | 20 GB minimum |
-| Node.js | 22.x (LTS) |
-| MySQL | 8.0+ |
-| Nginx | Latest stable |
+| Requirement  | Version / Notes             |
+| ------------ | --------------------------- |
+| Ubuntu       | 22.04 LTS or 24.04 LTS      |
+| RAM          | 2 GB minimum                |
+| Disk         | 20 GB minimum               |
+| Node.js      | 22.x (LTS)                  |
+| MySQL        | 8.0+                        |
+| Nginx        | Latest stable               |
 | User account | Must be in the `sudo` group |
 
 > [!NOTE]
@@ -158,33 +158,45 @@ nano .env
 Fill in production values:
 
 ```dotenv
+# ─── Runtime ────────────────────────────────────────────────
+NODE_ENV=production
+API_PORT=4000
+
 # ─── Database ───────────────────────────────────────────────
 DB_HOST=127.0.0.1
 DB_PORT=3306
 DB_USER=lakhpati_app
 DB_PASSWORD=YourStrongPassword
 DB_NAME=lakhpati_didi
-
-# ─── API Server ─────────────────────────────────────────────
-API_PORT=4000
+DB_POOL_LIMIT=30
 
 # ─── IMPORTANT: Disable dev OTP mode in production ──────────
 OTP_DEV_MODE=false
 
-# ─── Web Push VAPID Keys ─────────────────────────────────────
-VAPID_PUBLIC_KEY=BFt5cEaGWYozyc-kpY50gXt7thb1VimEfgp0NHaXu-EKXdAdDCcP0pSK9H8zULIgSeMjDgQztjyrDzISWs94le0
-VAPID_PRIVATE_KEY=KD2g_BKUtyNOLTMGPFEduKxhEYYyuKcChDNojGfnuKY
+# ─── Photo Storage (outside dist/, backed up separately) ─────
+# Defaults to /home/didi/app/storage/photos if unset
+PHOTO_STORAGE_DIR=/home/didi/storage/photos
+
+# ─── Web Push VAPID Keys (generate: npx web-push generate-vapid-keys) ───
+VAPID_PUBLIC_KEY=your_vapid_public_key
+VAPID_PRIVATE_KEY=your_vapid_private_key
+VAPID_SUBJECT=mailto:admin@your-domain.com
 
 # ─── SMS Provider (required when OTP_DEV_MODE=false) ─────────
 # SMS_API_KEY=your_sms_api_key
 # SMS_SENDER_ID=LKHDID
+
+# ─── Optional AI Providers (DPR / Recommendations drafting) ──
+# GEMINI_API_KEY=your_gemini_api_key
+# ANTHROPIC_API_KEY=your_anthropic_api_key
+# LOCAL_LLM_URL=http://127.0.0.1:11434
 ```
 
 > [!CAUTION]
-> Never commit `.env` to git. It is listed in `.gitignore`.
+> Never commit `.env` to git. It is listed in `.gitignore`. Generate fresh VAPID keys on the server with `npx web-push generate-vapid-keys` (changing VAPID keys later invalidates existing push subscriptions).
 
 > [!IMPORTANT]
-> Set `OTP_DEV_MODE=false` in production — in dev mode the OTP is exposed in the API response.
+> Set `OTP_DEV_MODE=false` and `NODE_ENV=production` in production — in dev mode the OTP is exposed in the API response. Ensure `PHOTO_STORAGE_DIR` (or `/home/didi/app/storage/photos`) is writable by the `didi` user (`mkdir -p /home/didi/storage/photos`) and included in server backups.
 
 ---
 
@@ -279,7 +291,8 @@ server {
     client_max_body_size 10M;
 
     # Proxy /api/* → Express API on port 4000
-    location /api/ {
+    # (^~ stops regex rules from intercepting /api/media/*.jpg survey photos)
+    location ^~ /api/ {
         proxy_pass         http://127.0.0.1:4000;
         proxy_http_version 1.1;
         proxy_set_header   Host              $host;
@@ -289,19 +302,26 @@ server {
         proxy_read_timeout 60s;
     }
 
+    # PWA service worker & manifest must revalidate so app updates take effect
+    location ~* ^/(sw\.js|push-sw\.js|registerSW\.js|manifest\.webmanifest)$ {
+        root       /home/didi/app/dist;
+        expires    -1;
+        add_header Cache-Control "no-cache, must-revalidate";
+    }
+
+    # Aggressively cache Vite's content-hashed static bundles
+    location ^~ /assets/ {
+        root       /home/didi/app/dist;
+        expires    1y;
+        add_header Cache-Control "public, immutable";
+    }
+
     # Serve React SPA from dist/
     location / {
         root   /home/didi/app/dist;
         index  index.html;
         # Required for React Router client-side navigation
         try_files $uri $uri/ /index.html;
-    }
-
-    # Aggressively cache static assets
-    location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot)$ {
-        root    /home/didi/app/dist;
-        expires 1y;
-        add_header Cache-Control "public, immutable";
     }
 }
 ```
@@ -402,7 +422,11 @@ npm run geo:boundaries         # GeoJSON boundary files
 # PM2 process running
 pm2 list
 
-# API responds (401 = auth guard working — expected)
+# API + MySQL health check (public — should return {"ok":true})
+curl http://localhost:4000/api/health
+# → {"ok":true}
+
+# Auth guard check (401 = auth guard working — expected)
 curl http://localhost:4000/api/meta
 # → {"error":"लॉगिन आवश्यक है"}
 
@@ -410,9 +434,9 @@ curl http://localhost:4000/api/meta
 curl -o /dev/null -w "%{http_code}" http://localhost/
 # → 200
 
-# API proxied through Nginx
-curl http://localhost/api/meta
-# → {"error":"लॉगिन आवश्यक है"}
+# API health proxied through Nginx
+curl http://localhost/api/health
+# → {"ok":true}
 
 # From another machine / browser
 curl http://172.30.60.13/
@@ -462,6 +486,7 @@ pm2 restart lakhpati-didi
 
 > [!TIP]
 > Use `deploy.sh` (included in the repo) to run all update steps in one command:
+>
 > ```bash
 > chmod +x deploy.sh   # once
 > ./deploy.sh --migrate
@@ -492,18 +517,20 @@ sudo journalctl -u mysql -f
 
 ## 20. Troubleshooting
 
-| Symptom | Root Cause | Fix |
-|---------|-----------|-----|
-| `502 Bad Gateway` | PM2 / Node not running | `pm2 restart lakhpati-didi` |
-| Frontend **HTTP 500** | Nginx `Permission denied` on `dist/` | `sudo chmod o+x /home/didi && sudo chmod -R o+rX /home/didi/app/dist` |
-| Blank page on route refresh | React Router fallback missing | Confirm `try_files $uri $uri/ /index.html` in Nginx config |
-| `Cannot connect to DB` | Wrong credentials in `.env` | Check `DB_*` values; test: `mysql -u lakhpati_app -p lakhpati_didi` |
-| OTP shown on login screen | `OTP_DEV_MODE=true` in production | Set `OTP_DEV_MODE=false` in `.env` → `pm2 restart lakhpati-didi` |
-| Push notifications broken | VAPID keys missing from `.env` | Add `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` to `.env` |
-| Port 4000 already in use | Stale process | `sudo lsof -i :4000` → `kill <PID>` |
-| SSL cert expired | Certbot renewal failed | `sudo certbot renew` |
-| App not running after reboot | PM2 startup not configured | `pm2 startup systemd` → run printed command → `pm2 save` |
-| Frontend 500 after deploy | New `dist/` missing permissions | `sudo chmod -R o+rX /home/didi/app/dist` |
+| Symptom                          | Root Cause                           | Fix                                                                       |
+| -------------------------------- | ------------------------------------ | ------------------------------------------------------------------------- |
+| `502 Bad Gateway`                | PM2 / Node not running               | `pm2 restart lakhpati-didi`                                               |
+| Frontend **HTTP 500**            | Nginx `Permission denied` on `dist/` | `sudo chmod o+x /home/didi && sudo chmod -R o+rX /home/didi/app/dist`     |
+| Blank page on route refresh      | React Router fallback missing        | Confirm `try_files $uri $uri/ /index.html` in Nginx config                |
+| `Cannot connect to DB`           | Wrong credentials in `.env`          | Check `DB_*` values; test: `mysql -u lakhpati_app -p lakhpati_didi`       |
+| OTP shown on login screen        | `OTP_DEV_MODE=true` in production    | Set `OTP_DEV_MODE=false` in `.env` → `pm2 restart lakhpati-didi`          |
+| Push notifications broken        | VAPID keys missing from `.env`       | Add `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` to `.env`                  |
+| Port 4000 already in use         | Stale process                        | `sudo lsof -i :4000` → `kill <PID>`                                       |
+| SSL cert expired                 | Certbot renewal failed               | `sudo certbot renew`                                                      |
+| App not running after reboot     | PM2 startup not configured           | `pm2 startup systemd` → run printed command → `pm2 save`                  |
+| Frontend 500 after deploy        | New `dist/` missing permissions      | `sudo chmod -R o+rX /home/didi/app/dist`                                  |
+| Survey photos `/api/media/*` 404 | Nginx regex caching stole `/api/`    | Use `location ^~ /api/` in Nginx config and `sudo systemctl reload nginx` |
+| Survey photo save fails (`500`)  | `PHOTO_STORAGE_DIR` not writable     | Check directory exists and is owned by `didi`                             |
 
 ---
 
@@ -515,8 +542,9 @@ Browser / Mobile
       ▼  port 80 / 443
   Nginx  (www-data)
       ├── /api/*  ──────► PM2 → Node.js / Express  (port 4000)
-      │                            └── MySQL  (port 3306)
-      └── /*      ──────► /home/didi/app/dist/  (React SPA)
+      │                            ├── MySQL  (port 3306)
+      │                            └── PHOTO_STORAGE_DIR  (sharded JPEG/PNG/WebP photos)
+      └── /*      ──────► /home/didi/app/dist/  (React SPA + PWA)
 ```
 
 ---

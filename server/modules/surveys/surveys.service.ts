@@ -52,10 +52,8 @@ async function nextHouseholdCode(db: PoolConnection, villageId: number) {
 export async function submitSurvey(body: unknown, user: SessionUser) {
   const surveyorId = user.id
   const area = await areaOf(user)
-  const { householdCode, responses, incomeEntries, sections, consentMethod, photoKey, photo } = parse(
-    surveyBody,
-    body,
-  )
+  const { householdCode, responses, incomeEntries, sections, consentMethod, photoKey, photo } =
+    parse(surveyBody, body)
   const fields = parse(householdFields, responses)
   const name = fields[FIELD.name]
   const mobile = fields[FIELD.mobile] ?? null

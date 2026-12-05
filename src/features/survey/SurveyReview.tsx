@@ -3,14 +3,16 @@ import { type ChangeEvent, useContext, useEffect, useRef, useState } from "react
 import { api } from "@/api/client"
 import { SurveyDraftContext } from "@/components/ui/draft"
 import { Icon } from "@/components/ui/Icon"
+import { PhotoCropModal } from "@/features/survey/PhotoCropModal"
 import type { IncomeEntry } from "@/features/survey/types"
 import { useTr } from "@/i18n/tr"
 import { lakhpatiMeterMetrics } from "@/lib/lakhpatiMeter"
 import {
-  captureVideoBlob,
+  captureVideoRawBlob,
   compressImageBlob,
   createPreviewUrl,
   formatPhotoTimestamp,
+  isCanvasSupported,
 } from "@/lib/photoCapture"
 import { useSession } from "@/stores/session"
 
@@ -50,6 +52,8 @@ export function SurveyReview({
   const [localPhotoAt, setLocalPhotoAt] = useState("")
   const [photoError, setPhotoError] = useState("")
   const [cameraOpen, setCameraOpen] = useState(false)
+  const [cropTarget, setCropTarget] = useState<Blob | null>(null)
+  const [rawSourceBlob, setRawSourceBlob] = useState<Blob | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
@@ -126,6 +130,15 @@ export function SurveyReview({
     const file = event.target.files?.[0]
     event.target.value = ""
     if (!file) return
+    if (!file.type.startsWith("image/")) {
+      setPhotoError(tr("कृपया मान्य फोटो चुनें"))
+      return
+    }
+    setPhotoError("")
+    if (isCanvasSupported()) {
+      setCropTarget(file)
+      return
+    }
     try {
       const blob = await compressImageBlob(file)
       savePhoto(await createPreviewUrl(blob), blob)
@@ -136,11 +149,36 @@ export function SurveyReview({
   const takeSnapshot = async () => {
     if (!videoRef.current) return
     try {
-      const blob = await captureVideoBlob(videoRef.current)
-      savePhoto(await createPreviewUrl(blob), blob)
+      const raw = await captureVideoRawBlob(videoRef.current)
       stopCamera()
+      setCropTarget(raw)
     } catch {
       stopCamera()
+      setPhotoError(tr("कृपया मान्य फोटो चुनें"))
+    }
+  }
+  const applyCroppedPhoto = async (cropped: Blob) => {
+    try {
+      if (cropTarget) setRawSourceBlob(cropTarget)
+      const url = await createPreviewUrl(cropped)
+      savePhoto(url, cropped)
+      setCropTarget(null)
+    } catch {
+      setCropTarget(null)
+      setPhotoError(tr("कृपया मान्य फोटो चुनें"))
+    }
+  }
+  const reopenCrop = async () => {
+    if (rawSourceBlob) {
+      setCropTarget(rawSourceBlob)
+      return
+    }
+    if (!photo) return
+    try {
+      const res = await fetch(photo)
+      const blob = await res.blob()
+      setCropTarget(blob)
+    } catch {
       setPhotoError(tr("कृपया मान्य फोटो चुनें"))
     }
   }
@@ -333,35 +371,53 @@ export function SurveyReview({
           aria-label={tr("दीदी फोटो कैप्चर करें")}
           onChange={handleFile}
         />
-        <button
-          type="button"
-          className={`photo-capture ${photo ? "captured" : ""}`}
-          onClick={() => void openCapture()}
-        >
-          {photo ? (
-            <>
-              <img className="didi-photo-thumb" src={photo} alt={tr("दीदी फोटो")} />
-              <div>
-                <strong>{tr("फोटो कैप्चर हुआ")}</strong>
-                <small>
-                  {photoAt} • {tr("पुनः लें")}
-                </small>
-              </div>
-              <Icon name="check" size={18} />
-            </>
-          ) : (
-            <>
-              <span>
-                <Icon name="plus" size={18} />
-              </span>
-              <div>
-                <strong>{tr("दीदी फोटो कैप्चर करें")}</strong>
-                <small>{tr("कैमरा खोलने के लिए टैप करें")}</small>
-              </div>
-              <Icon name="chevron" size={16} />
-            </>
+        <div className="photo-capture-row">
+          <button
+            type="button"
+            className={`photo-capture ${photo ? "captured" : ""}`}
+            onClick={() => void openCapture()}
+          >
+            {photo ? (
+              <>
+                <img className="didi-photo-thumb" src={photo} alt={tr("दीदी फोटो")} />
+                <div>
+                  <strong>{tr("फोटो कैप्चर हुआ")}</strong>
+                  <small>
+                    {photoAt} • {tr("पुनः लें")}
+                  </small>
+                </div>
+                <Icon name="check" size={18} />
+              </>
+            ) : (
+              <>
+                <span>
+                  <Icon name="plus" size={18} />
+                </span>
+                <div>
+                  <strong>{tr("दीदी फोटो कैप्चर करें")}</strong>
+                  <small>{tr("कैमरा खोलने के लिए टैप करें")}</small>
+                </div>
+                <Icon name="chevron" size={16} />
+              </>
+            )}
+          </button>
+          {photo && isCanvasSupported() && (
+            <button type="button" className="photo-recrop-btn" onClick={() => void reopenCrop()}>
+              {tr("क्रॉप करें")}
+            </button>
           )}
-        </button>
+        </div>
+        {cropTarget && (
+          <PhotoCropModal
+            sourceBlob={cropTarget}
+            onSave={(cropped) => void applyCroppedPhoto(cropped)}
+            onCancel={() => setCropTarget(null)}
+            onError={() => {
+              setCropTarget(null)
+              setPhotoError(tr("कृपया मान्य फोटो चुनें"))
+            }}
+          />
+        )}
         {cameraOpen && (
           <div className="camera-preview">
             <video ref={videoRef} autoPlay playsInline muted />

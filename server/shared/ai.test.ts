@@ -37,13 +37,11 @@ describe("AI gateway", () => {
   })
 
   it("routes requests with image to Claude when provider is claude", async () => {
-    const spy = vi
-      .fn()
-      .mockResolvedValue(
-        new Response(JSON.stringify({ content: [{ type: "text", text: '{"legible":true}' }] }), {
-          status: 200,
-        }),
-      )
+    const spy = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ content: [{ type: "text", text: '{"legible":true}' }] }), {
+        status: 200,
+      }),
+    )
     globalThis.fetch = spy as unknown as typeof fetch
 
     const settings: AiSettings = {

@@ -176,11 +176,15 @@ async function pruneBatched(sql: string) {
 }
 
 async function prune() {
-  await pruneBatched("DELETE FROM tbl_notifications WHERE created_at < NOW() - INTERVAL 180 DAY LIMIT 5000")
+  await pruneBatched(
+    "DELETE FROM tbl_notifications WHERE created_at < NOW() - INTERVAL 180 DAY LIMIT 5000",
+  )
   await pruneBatched(
     "DELETE FROM tbl_notification_deliveries WHERE status <> 'pending' AND created_at < NOW() - INTERVAL 30 DAY LIMIT 5000",
   )
-  await pruneBatched("DELETE FROM tbl_otp_requests WHERE expires_at < NOW() - INTERVAL 1 DAY LIMIT 5000")
+  await pruneBatched(
+    "DELETE FROM tbl_otp_requests WHERE expires_at < NOW() - INTERVAL 1 DAY LIMIT 5000",
+  )
   await pruneBatched(
     "DELETE FROM tbl_user_sessions WHERE (expires_at < NOW() OR revoked_at IS NOT NULL) AND created_at < NOW() - INTERVAL 7 DAY LIMIT 5000",
   )

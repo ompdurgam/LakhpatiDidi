@@ -60,7 +60,11 @@ export async function checkOtp(
       Buffer.from(otpHash(mobile, otp), "hex"),
     )
     if (!matches) {
-      await exec("UPDATE tbl_otp_requests SET attempts = attempts + 1 WHERE id = ?", [request.id], conn)
+      await exec(
+        "UPDATE tbl_otp_requests SET attempts = attempts + 1 WHERE id = ?",
+        [request.id],
+        conn,
+      )
       // Commit failed attempt count before throwing so transaction() rollback won't erase it.
       await conn.commit()
       const left = config.otpMaxAttempts - request.attempts - 1

@@ -102,7 +102,11 @@ export default defineConfig({
             id.includes("node_modules/react-router/")
           )
             return "vendor-react"
-          if (id.includes("node_modules/@tanstack/") || id.includes("node_modules/dexie/") || id.includes("node_modules/zustand/"))
+          if (
+            id.includes("node_modules/@tanstack/") ||
+            id.includes("node_modules/dexie/") ||
+            id.includes("node_modules/zustand/")
+          )
             return "vendor-data"
           if (id.includes("node_modules/i18next") || id.includes("node_modules/react-i18next"))
             return "vendor-i18n"

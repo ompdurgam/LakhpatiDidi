@@ -147,7 +147,9 @@ function SurveyFormBody({
   const refreshList = useRefreshSurveyList()
   const submitSurvey = async (consentMethod: string) => {
     setSubmitError("")
-    const existingKey = photo.startsWith("/api/media/") ? photo.slice("/api/media/".length) : undefined
+    const existingKey = photo.startsWith("/api/media/")
+      ? photo.slice("/api/media/".length)
+      : undefined
     const baseBody = {
       householdCode: household?.code,
       responses: draft,

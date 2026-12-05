@@ -80,7 +80,10 @@ export const surveyBody = z.object({
     .catch([])
     .transform((s) => (s.length ? s.join("").slice(0, 30) : "ABCDEFGHIJK")),
   consentMethod: z.enum(["OTP"]).catch("OTP"),
-  photoKey: z.preprocess((v) => (v === "" || v === null ? undefined : v), photoKeySchema.optional()),
+  photoKey: z.preprocess(
+    (v) => (v === "" || v === null ? undefined : v),
+    photoKeySchema.optional(),
+  ),
   photo: z.preprocess((v) => (v === "" || v === null ? undefined : v), didiPhoto.optional()),
 })
 

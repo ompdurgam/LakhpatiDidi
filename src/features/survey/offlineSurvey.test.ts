@@ -58,7 +58,10 @@ describe("offline surveys", () => {
     await queueSurvey("रीना", { householdCode: "HH-1" }, blob)
 
     // Photo succeeds, survey submission drops offline: photoKey must be cached so retry skips re-upload.
-    uploadBinary.mockResolvedValueOnce({ photoKey: "ab/cd/1234.jpg", url: "/api/media/ab/cd/1234.jpg" })
+    uploadBinary.mockResolvedValueOnce({
+      photoKey: "ab/cd/1234.jpg",
+      url: "/api/media/ab/cd/1234.jpg",
+    })
     post.mockRejectedValueOnce(new ApiError(0, "offline"))
     expect(await flushOutbox()).toBe(0)
     expect(readOutbox()).toHaveLength(1)
