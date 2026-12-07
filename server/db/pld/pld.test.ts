@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { bestMatch, normalise, pickByOverlap, similarity, socialCategory } from "./places.ts"
-import { toPldRow } from "./sheet.ts"
+import { splitIncomeSources, toPldRow } from "./sheet.ts"
 
 describe("PLD place matching", () => {
   it("normalises names", () => {
@@ -70,7 +70,43 @@ describe("PLD sheet rows", () => {
       name: "TUKESHWARI",
       memberCode: "330034479857",
       shgCode: "33003937088",
+      mobile: null,
+      activities: [],
+      activeQuarters: [],
+      totalIncome: 0,
     })
+  })
+
+  it("extracts mobile, activities, active quarters, and total income when present", () => {
+    expect(
+      toPldRow({
+        ...raw,
+        mobile: 8959890404,
+        farmActivities: "Cows, -",
+        nonFarmActivities: "Others, Tailoring",
+        otherActivities: "Open Labour, Cows",
+        q1Income: 19900,
+        q2Income: 23400,
+        q3Income: 0,
+        q4Income: 0,
+        totalIncome: 43300,
+      }),
+    ).toMatchObject({
+      mobile: "8959890404",
+      activities: ["Cows", "Others", "Tailoring", "Open Labour"],
+      activeQuarters: ["Q1", "Q2"],
+      totalIncome: 43300,
+    })
+  })
+
+  it("splits DAR total income across activities without rounding drift", () => {
+    const split = splitIncomeSources(10000, ["Cows", "Tailoring", "Open Labour"])
+    expect(split).toEqual([
+      { name: "Cows", amount: 3333.34 },
+      { name: "Tailoring", amount: 3333.33 },
+      { name: "Open Labour", amount: 3333.33 },
+    ])
+    expect(split.reduce((s, x) => s + x.amount, 0)).toBeCloseTo(10000, 2)
   })
 
   it("rejects rows without a usable PLD code", () => {

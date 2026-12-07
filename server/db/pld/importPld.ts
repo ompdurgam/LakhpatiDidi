@@ -10,10 +10,12 @@
 import fs from "node:fs"
 import path from "node:path"
 
+import { lifecycleFor } from "../../modules/households/households.labels.ts"
+import { financialYear } from "../../shared/format.ts"
 import { csvLine } from "../geo/csv.ts"
 import { pool, query } from "../pool.ts"
 import { type HowMatched, placeKey, resolvePlaces } from "./resolvePlaces.ts"
-import { readPldSheet } from "./sheet.ts"
+import { type PldRow, readPldSheet, splitIncomeSources } from "./sheet.ts"
 
 const BATCH = 2000
 
@@ -93,29 +95,44 @@ async function main() {
     "SELECT MAX(CAST(SUBSTRING_INDEX(hh_code, '-', -1) AS UNSIGNED)) AS last FROM tbl_households",
   )
   let seq = Number(last ?? 0)
+  const importNow = new Date()
   const households = rows.map((r) => {
     const place = places.get(placeKey(r))!
     const hhCode =
       existing.get(r.memberCode) ?? `HH-${place.hhPrefix}-${String(++seq).padStart(6, "0")}`
+    const hasDar = r.totalIncome > 0 || r.activities.length > 0
+    const sourceCount = hasDar ? Math.max(r.totalIncome > 0 ? 1 : 0, r.activities.length) : 0
+    const status = hasDar ? lifecycleFor(r.totalIncome, sourceCount) : "in_progress"
     return [
       hhCode,
       r.memberCode,
       r.name,
       r.name,
       r.guardian || null,
+      r.mobile,
       place.villageId,
       shgIds.get(r.shgCode) ?? null,
       r.category,
+      r.totalIncome,
+      sourceCount,
+      status,
+      hasDar ? importNow : null,
     ]
   })
   await inBatches(households, "Didis", (batch) =>
     pool.query(
       `INSERT INTO tbl_households
-         (hh_code, lokos_member_code, didi_name, didi_name_en, guardian_name, village_id, shg_id, social_category)
+         (hh_code, lokos_member_code, didi_name, didi_name_en, guardian_name, mobile, village_id,
+          shg_id, social_category, current_annual_income, active_income_sources, lifecycle_status, surveyed_at)
        VALUES ?
        ON DUPLICATE KEY UPDATE didi_name = VALUES(didi_name), didi_name_en = VALUES(didi_name_en),
-         guardian_name = VALUES(guardian_name), village_id = VALUES(village_id),
-         shg_id = VALUES(shg_id), social_category = VALUES(social_category), is_pld = 1`,
+         guardian_name = VALUES(guardian_name), mobile = COALESCE(VALUES(mobile), mobile),
+         village_id = VALUES(village_id), shg_id = VALUES(shg_id),
+         social_category = VALUES(social_category), is_pld = 1,
+         current_annual_income = IF(surveyed_by IS NOT NULL OR VALUES(surveyed_at) IS NULL, current_annual_income, VALUES(current_annual_income)),
+         active_income_sources = IF(surveyed_by IS NOT NULL OR VALUES(surveyed_at) IS NULL, active_income_sources, VALUES(active_income_sources)),
+         lifecycle_status = IF(surveyed_by IS NOT NULL OR VALUES(surveyed_at) IS NULL, lifecycle_status, VALUES(lifecycle_status)),
+         surveyed_at = IF(surveyed_by IS NOT NULL, surveyed_at, COALESCE(VALUES(surveyed_at), surveyed_at))`,
       [batch],
     ),
   )
@@ -124,8 +141,58 @@ async function main() {
      ON DUPLICATE KEY UPDATE next_val = GREATEST(next_val, VALUES(next_val))`,
     [seq],
   )
+
+  // 4. DAR income sources (preserves live surveyor rows where survey_id IS NOT NULL).
+  const hhRows = await query<{ id: number; lokos_member_code: string; surveyed_by: number | null }>(
+    "SELECT id, lokos_member_code, surveyed_by FROM tbl_households WHERE lokos_member_code IS NOT NULL",
+  )
+  const hhIdByCode = new Map<string, number>()
+  const liveSurveyedIds = new Set<number>()
+  for (const h of hhRows) {
+    hhIdByCode.set(h.lokos_member_code, h.id)
+    if (h.surveyed_by !== null) liveSurveyedIds.add(h.id)
+  }
+
+  const fy = financialYear()
+  const darRows = rows.filter((r) => {
+    const id = hhIdByCode.get(r.memberCode)
+    return (
+      id !== undefined && !liveSurveyedIds.has(id) && (r.totalIncome > 0 || r.activities.length > 0)
+    )
+  })
+  let sourceRowCount = 0
+  await inBatches<PldRow>(darRows, "DAR income households", async (batch) => {
+    const hhIds = batch.map((r) => hhIdByCode.get(r.memberCode)!)
+    await pool.query(
+      `DELETE FROM tbl_household_income_sources
+       WHERE household_id IN (?) AND financial_year = ? AND survey_id IS NULL`,
+      [hhIds, fy],
+    )
+    const values: [number, string, string, number, number, string][] = []
+    for (const r of batch) {
+      const hhId = hhIdByCode.get(r.memberCode)!
+      const quarters = r.activeQuarters.join(",")
+      for (const s of splitIncomeSources(r.totalIncome, r.activities)) {
+        values.push([hhId, s.name, quarters, s.amount, 0, fy])
+      }
+    }
+    if (!values.length) return
+    sourceRowCount += values.length
+    await pool.query(
+      `INSERT INTO tbl_household_income_sources
+         (household_id, source_name, months_active, gross_income, cost, financial_year)
+       VALUES ?
+       ON DUPLICATE KEY UPDATE months_active = VALUES(months_active),
+         gross_income = VALUES(gross_income), cost = VALUES(cost)`,
+      [values],
+    )
+  })
+
   const added = rows.filter((r) => !existing.has(r.memberCode)).length
-  console.log(`✓ ${households.length} Didis imported (${added} new), ${shgs.size} SHGs`)
+  const withMob = rows.filter((r) => r.mobile !== null).length
+  console.log(
+    `✓ ${households.length} Didis imported (${added} new, ${withMob} with mobile), ${shgs.size} SHGs, ${sourceRowCount} DAR income sources`,
+  )
   await pool.end()
 }
 
